@@ -4,11 +4,11 @@
 
   // remote wsl
   // hw2
-  "python.defaultInterpreterPath": "${workspaceFolder}/cs285/hw2026spring/hw2/.venv/bin/python",
+  "python.defaultInterpreterPath": "${workspaceFolder}/cs285_rl/hw2026spring/hw2/.venv/bin/python",
   
   ////Specifies extra search paths for import resolution helps Pylance resolve imports under src/
   "python.analysis.extraPaths": [
-    "${workspaceFolder}/cs285/hw2026spring/hw2/src"
+    "${workspaceFolder}/cs285_rl/hw2026spring/hw2/src"
   ],
   "python.envFile": "${workspaceFolder}${pathSeparator}.vscode${pathSeparator}dev.env",
   // "terminal.integrated.defaultProfile.windows": "Bash",
@@ -18,7 +18,7 @@
    To configure Python to search for modules in the src-folder we alter the default search path. In PyCharm this is done by selecting a source folder. In Visual Studio Code, this is done by setting the PYTHONPATH variable.  
    */
   "terminal.integrated.env.windows": {
-    "PYTHONPATH": "${env:PYTHONPATH};${workspaceFolder}/cs285/hw2026spring/hw2/src",
+    "PYTHONPATH": "${env:PYTHONPATH};${workspaceFolder}/cs285_rl/hw2026spring/hw2/src",
   },
 
   //自动检查代码
