@@ -1,0 +1,109 @@
+{
+  "files.autoSave": "onFocusChange",
+  // #值设置为true时，每次保存的时候自动格式化；
+
+  // remote wsl
+  // hw2
+  "python.defaultInterpreterPath": "${workspaceFolder}/cs285/hw2026spring/hw2/.venv/bin/python",
+  
+  ////Specifies extra search paths for import resolution helps Pylance resolve imports under src/
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/cs285/hw2026spring/hw2/src"
+  ],
+  "python.envFile": "${workspaceFolder}${pathSeparator}.vscode${pathSeparator}dev.env",
+  // "terminal.integrated.defaultProfile.windows": "Bash",
+  "terminal.integrated.cwd": "${workspaceFolder}",
+  "terminal.integrated.fontSize": 12,
+  /* 
+   To configure Python to search for modules in the src-folder we alter the default search path. In PyCharm this is done by selecting a source folder. In Visual Studio Code, this is done by setting the PYTHONPATH variable.  
+   */
+  "terminal.integrated.env.windows": {
+    "PYTHONPATH": "${env:PYTHONPATH};${workspaceFolder}/cs285/hw2026spring/hw2/src",
+  },
+
+  //自动检查代码
+  // "flake8.args": [],
+
+  // 单元测试
+  "python.testing.pytestEnabled": true,
+  "python.testing.provider": "pytest",
+  
+  "python.testing.unittestEnabled": false,
+  "python.testing.nosetestsEnabled": false,
+  
+  // This tells VS Code to pass tests as an argument to pytest
+  "python.testing.pytestArgs": [
+    "tests",              // Only discover tests in the 'tests' folder
+     // but since your pytest.ini/pyproject.toml already specifies this with testpaths = tests, it's not necessary (though it doesn't hurt).
+    "-v",                 // Verbose output (shows each test name)
+    "-s",                 // Don't capture output (shows print statements)
+    // "--tb=short",         // Shorter traceback format
+    // "--maxfail=1",        // Stop after first failure
+    // "-x",                 // Stop at first failure (same as --maxfail=1)
+    // "--no-cov", 
+    // "--cov=src",          // Run coverage for 'src' directory
+    // "--cov-report=html",  // Generate HTML coverage report
+    // "-k test_specific"    // Only run tests matching pattern
+  ],
+  
+
+  "python.testing.cwd": "${workspaceFolder}",
+  "python.testing.autoTestDiscoverOnSaveEnabled": true,
+ 
+  
+  "python.testing.pytestPath": "C:\\Users\\michael\\.conda\\envs\\py311\\Scripts\\pytest.exe",
+  "python.formatting.provider":"black",
+    "[python]": {
+        "editor.defaultFormatter": "ms-python.black-formatter"},
+
+
+  //Indicates whether to automatically add search paths based on some predefined names (like src)
+  "python.analysis.autoSearchPaths": true,
+  
+  "markdown-preview-github-styles.colorTheme": "light",
+  "autoDocstring.docstringFormat": "google-notypes",
+
+  "workbench.settings.editor": "json",
+  //主题颜色
+  "workbench.colorTheme": "Monokai", // "Visual Studio Dark",
+
+  "editor.fontSize": 12,
+  "debug.console.fontSize": 12,
+  "window.zoomLevel": 1,
+  "editor.wordWrap": "on",
+  "editor.detectIndentation": false,
+
+  "files.associations": {
+    "*.vue": "vue",
+    "*.wpy": "vue",
+    "*.wxml": "html",
+    "*.wxss": "css"
+  },
+  // 重新设定tabsize
+  "editor.tabSize": 2,
+  //失去焦点后自动保存
+
+  "editor.formatOnSave": false,
+  //每120行就显示一条线
+  "editor.rulers": [],
+  // 在使用搜索功能时，将这些文件夹/文件排除在外
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/bower_components": true,
+    "**/target": true,
+    "**/logs": true
+  },
+  // 这些文件将不会显示在工作空间中
+  "files.exclude": {
+    "**/.git": true,
+    "**/.svn": true,
+    "**/.hg": true,
+    "**/CVS": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true,
+    "**/*.js": {
+      "when": "$(basename).ts" //ts编译后生成的js文件将不会显示在工作空中
+    },
+    "**/node_modules": true
+  }
+}
