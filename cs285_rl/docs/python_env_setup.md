@@ -641,6 +641,23 @@ Check MuJoCo:
 uv run python -c "import mujoco; print(mujoco.__version__)"
 ```
 
+
+### Weights & Biases (wandb) login
+
+These assignments use [Weights & Biases (WandB)](https://wandb.ai) for experiment tracking. WandB is a tool for logging and visualizing machine learning experiments. It is free for academic use. Before running a training script, you will need to log in to WandB using your API key.
+
+```bash
+uv run wandb login
+```
+
+Follow the prompt to paste your API key.
+
+
+check wandb
+```bash
+uv run python -c "import wandb; print(wandb.__version__)"
+```
+
 ---
 
 ## 10. Troubleshooting: MuJoCo Download Failure
