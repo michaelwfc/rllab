@@ -116,13 +116,20 @@ class MLPPolicyPG(MLPPolicy):
     
         # TODO: compute the policy gradient actor loss
         logits = self.forward(obs=obs)
-        negitive_log_prob =  torch.nn.functional.cross_entropy(logits, target=actions,reduce=None)
+        # fixed: returned a single batch-mean scalar with your PyTorch 2.9.1, 
+        # negative_log_prob =  torch.nn.functional.cross_entropy(logits, target=actions,reduce=None)
+        
+        negative_log_prob = F.cross_entropy(logits, target=actions, reduction="none")
         # We want to maximize the expected return, But PyTorch optimizers perform gradient descent, minimizing a loss.
-        loss = -(negitive_log_prob*advantages.detach()).mean()
+        loss = (negative_log_prob * advantages.detach()).mean()
         
         # TODO: perform an optimizer step
         self.optimizer.zero_grad()
         loss.backward()
+        
+        # grad_norm = torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=0.5)
+        # print("Gradient norm:", grad_norm.item())
+        
         self.optimizer.step()  
         return {
             "Actor Loss": loss.item(),
