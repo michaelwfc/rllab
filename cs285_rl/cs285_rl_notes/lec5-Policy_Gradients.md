@@ -113,9 +113,28 @@ Only the policy term remains:
 
 \[ \boxed{ \nabla_\theta\log p_\theta(\tau) = \sum_{t=1}^{H} \nabla_\theta\log\pi_\theta(a_t|s_t) } \]
 
-Substituting into the policy gradient:
+Substituting into the policy gradient,
+The **REINFORCE gradient estimator** is:
+\[
+\nabla_\theta J(\theta)
+=\
+\mathbb E_{\tau\sim p_\theta}
+\left[
+\underbrace{
+\sum_{t=1}^{H}\nabla_\theta\log\pi_\theta(a_t|s_t)
+}_{\text{Sum of policy gradients}}
+\underbrace{
+\sum_{t=1}^{H}r(s_t,a_t)
+}_{\text{Total episode reward}}
+\right]
+\]
+**Interpretation:**
+- If an episode has a high return, reinforce the actions that produced it.
+- If an episode has a low return, reduce the probability of the sampled actions, in expectation.
+- Repeat this process over many episodes.
 
-\[ \boxed{ \nabla_\theta J(\theta) = \mathbb{E}_{\tau\sim p_\theta} \left[ \left( \sum_{t=1}^{H} \nabla_\theta\log\pi_\theta(a_t|s_t) \right) \left( \sum_{t=1}^{H}r(s_t,a_t) \right) \right] } \]
+
+
 
 
 ### 2.4 REINFORCE algorithm
@@ -144,6 +163,31 @@ REINFORCE: Training procedure
    Run the updated policy again and collect new trajectories.
 
 Important: This is gradient ascent because we want to maximize expected reward.
+
+
+
+
+
+Let's define:
+\[
+g_t=\nabla_\theta\log\pi_\theta(a_t|s_t)
+\]
+
+\[
+R(\tau)=\sum_{t=1}^{H}r_t
+\]
+
+Then:
+\[
+\nabla_\theta J(\theta)
+=\
+\mathbb E_\tau
+\left[
+\sum_{t=1}^{H}g_t R(\tau)
+\right]
+\]
+
+So yes, every timestep's policy gradient is multiplied by the same total episode reward.
 
 ## 3. Part 2 — Understanding Policy Gradients
 
@@ -235,7 +279,9 @@ This stochasticity allows the agent to **explore different behaviors**.
 
 
 #### 2. Deriving the log probability of a Gaussian
-2.1 Start with the univariate Gaussian distribution
+
+**2.1 Start with the univariate Gaussian distribution**
+
 Let's first consider a single continuous action.
 
 The probability density function of a Gaussian distribution is:
@@ -276,7 +322,11 @@ This determines how likely an action is relative to the Gaussian distribution.
 Notice:
 - If \(a\) is close to \(\mu_\theta\), the probability density is high.
 - If \(a\) is far from \(\mu_\theta\), the probability density is low.
-2.2 Take the logarithm
+
+
+**2.2 Take the logarithm**
+
+
 Our objective in Policy Gradient is to calculate:
 \[
 \log\pi_\theta(a|s)
@@ -1596,6 +1646,41 @@ The key principle:
 
 > A policy action at time \(t'\) cannot affect a reward received at an earlier time \(t\), when \(t<t'\).
 
+The REINFORCE gradient estimator is:
+\[
+\nabla_\theta J(\theta)
+=\
+\mathbb E_{\tau\sim p_\theta}
+\left[
+\underbrace{
+\sum_{t=1}^{H}\nabla_\theta\log\pi_\theta(a_t|s_t)
+}_{\text{Sum of policy gradients}}
+\underbrace{
+\sum_{t=1}^{H}r(s_t,a_t)
+}_{\text{Total episode reward}}
+\right]
+\]
+
+Let's define:
+\[
+g_t=\nabla_\theta\log\pi_\theta(a_t|s_t)
+\]
+
+\[
+R(\tau)=\sum_{t=1}^{H}r_t
+\]
+
+Then:
+\[
+\nabla_\theta J(\theta)
+=\
+\mathbb E_\tau
+\left[
+\sum_{t=1}^{H}g_t R(\tau)
+\right]
+\]
+
+
 Consider:
 
 \[ \nabla_\theta\log\pi_\theta(a_t|s_t) \]
@@ -1603,6 +1688,59 @@ Consider:
 This gradient corresponds to the action taken at time \(t\).
 
 It should only be weighted by rewards that occur at time \(t\) or later.
+
+For the policy gradient at timestep \(t\), we can separate the rewards into three groups:
+\[
+R(\tau)
+=\
+\underbrace{\sum_{k=1}^{t-1}r_k}_{\text{Past rewards}}
++
+\underbrace{r_t}_{\text{Current reward}}
++
+\underbrace{\sum_{k=t+1}^{H}r_k}_{\text{Future rewards}}
+\]
+
+
+
+Now consider:
+\[
+g_t R(\tau)
+\]
+
+The key insight is:
+
+**The action at timestep \(t\) cannot influence rewards received before timestep \(t\).**
+
+Under the standard Markov policy and environment assumptions, the expected contribution of past rewards to the policy gradient at timestep \(t\) is zero.
+
+Mathematically:
+\[
+\mathbb E[g_t r_k]=0,\qquad k<t
+\]
+
+Why?
+
+Condition on the history up to state \(s_t\). The past reward \(r_k\) is already determined by that history, while:
+\[
+\mathbb E_{a_t\sim\pi_\theta}
+[
+\nabla_\theta\log\pi_\theta(a_t|s_t)
+\mid s_t
+]=0
+\]
+
+This is the score-function identity.
+
+Therefore, we can remove past rewards without changing the expected gradient:
+\[
+\mathbb E[g_tR(\tau)]
+=\
+\mathbb E\left[
+g_t\sum_{k=t}^{H}r_k
+\right]
+\]
+
+----
 
 Therefore, instead of using the entire trajectory return:
 
@@ -1657,8 +1795,268 @@ How can we compute policy gradients with automatic differentiation ?
 
 we need a graph such that its gradient is the policy gradient?
 
+### Supervised learning: Gradient decent vs Policy Gradient
 
-### Policy Gradient with Automatic Differentiation
+The best way to understand this is to start from something you already know: **ordinary supervised classification with PyTorch**.
+
+The key insight is:
+
+> Policy Gradient does not require us to derive the neural network's gradients manually. We can reuse the same machinery as classification: calculate the log-probability of a selected class, construct a scalar objective, and let `autograd` compute its gradient.
+
+The difference is that in supervised learning, the correct class is provided by the training dataset. In Policy Gradient, the action is sampled by the agent, and its return or advantage determines how strongly we reinforce that action.
+
+Let's derive the entire connection.
+
+#### 1. Start with a classic classification problem
+
+Imagine building a classifier to recognize handwritten digits.
+
+Given an input image \(x\), the neural network predicts the probability of each class:
+
+\[ \pi_\theta(y\mid x) \]
+
+For example, suppose there are three classes:
+
+\[ \pi_\theta(y\mid x)= \begin{bmatrix} 0.1 & 0.7 & 0.2 \end{bmatrix} \]
+
+This means:
+
+- \(P(y=0\mid x)=0.1\)
+- \(P(y=1\mid x)=0.7\)
+- \(P(y=2\mid x)=0.2\)
+
+The network is parameterized by \(\theta\), which represents all its trainable weights and biases.
+
+**1.1 From logits to probabilities**
+
+A neural network usually produces **logits** rather than probabilities directly:
+
+\[ z=f_\theta(x) \]
+
+For three classes:
+
+\[ z= \begin{bmatrix} z_0 & z_1 & z_2 \end{bmatrix} \]
+
+We convert logits into probabilities using softmax:
+(**Logits** are raw scores produced by a neural network. 
+**Probabilities** are normalized values derived from those scores.)
+
+\[ \boxed{ P(y=k\mid x)= \frac{e^{z_k}}{\sum_{j=0}^{K-1}e^{z_j}} } \]
+
+This guarantees:
+
+\[ \sum_{k=0}^{K-1}P(y=k\mid x)=1 \]
+
+The output is therefore a categorical probability distribution.
+
+**1.2 From classification to maximum likelihood estimation**
+
+Suppose our training dataset contains \(N\) labeled examples:
+
+\[ \mathcal D=\{(x_i,y_i)\}_{i=1}^{N} \]
+
+We want the model to assign high probability to the correct label.
+
+For one example:
+
+\[ P(y_i\mid x_i;\theta) \]
+
+Assuming examples are independent, the likelihood of the entire dataset is:
+
+\[ L(\theta)= \prod_{i=1}^{N}P(y_i\mid x_i;\theta) \]
+
+We want to maximize this likelihood:
+
+\[ \theta^*=\arg\max_\theta L(\theta) \]
+
+Products are inconvenient for optimization, so we take logarithms:
+
+\[ \begin{aligned} \log L(\theta) &=\log\prod_{i=1}^{N}P(y_i\mid x_i;\theta)\\ &=\sum_{i=1}^{N}\log P(y_i\mid x_i;\theta) \end{aligned} \]
+
+This gives the maximum-likelihood objective:
+
+\[ \boxed{ J_{ML}(\theta)= \frac{1}{N}\sum_{i=1}^{N} \log P(y_i\mid x_i;\theta) } \]
+
+We maximize this objective.
+
+However, PyTorch optimizers conventionally minimize a loss, so we negate it:
+
+\[ \boxed{ L_{CE}(\theta)= -\frac{1}{N}\sum_{i=1}^{N} \log P(y_i\mid x_i;\theta) } \]
+
+This is the familiar **negative log-likelihood (NLL)**, also called **cross-entropy loss** when the target is represented as a one-hot distribution.
+
+**1.3 A concrete numerical example**
+
+Suppose the correct class is class 1:
+
+\[ y=1 \]
+
+The network predicts:
+
+\[ P(y\mid x)=[0.1,0.7,0.2] \]
+
+The loss is:
+
+\[ L=-\log(0.7)\approx0.357 \]
+
+Now suppose the network predicts:
+
+\[ P(y\mid x)=[0.1,0.2,0.7] \]
+
+The correct class still has label 1, but its predicted probability is only 0.2:
+
+\[ L=-\log(0.2)\approx1.609 \]
+
+The second prediction receives a larger loss.
+
+**The optimization objective is to increase the probability assigned to the correct class.**
+
+#### 2. Implement classification with PyTorch
+
+Let's implement the mathematical process.
+
+```python
+import torch
+import torch.nn as nn
+import torch.optim as optim
+
+# Example dataset
+states = torch.randn(5, 4)       # 5 samples, 4 input features
+labels = torch.tensor([0, 1, 1, 0, 1])  # class indices
+
+# A simple classifier
+policy = nn.Sequential(
+    nn.Linear(4, 64),
+    nn.Tanh(),
+    nn.Linear(64, 2)
+)
+
+optimizer = optim.Adam(policy.parameters(), lr=1e-3)
+
+# Forward pass: calculate logits
+logits = policy(states)  # [5, 2]
+
+# Cross-entropy loss
+loss = nn.functional.cross_entropy(logits, labels)
+
+# Backpropagation
+optimizer.zero_grad()
+loss.backward()
+optimizer.step()
+```
+
+Let's connect each line to the mathematics:
+
+| PyTorch                         | Mathematical meaning                   |
+| ------------------------------- | -------------------------------------- |
+| `policy(states)`                | \(f_\theta(x)\), logits             |
+| `cross_entropy(logits, labels)` | Negative log-likelihood                |
+| `loss.backward()`               | Calculate \(\nabla_\theta L_{CE}\) |
+| `optimizer.step()`              | Update parameters to minimize loss     |
+
+Notice something important:
+
+**We never explicitly calculate the gradient of each network weight.**
+
+PyTorch builds a computational graph during the forward pass. `backward()` applies the chain rule through that graph to calculate the gradients.
+
+This is exactly the mechanism we will reuse for Policy Gradient.
+
+#### 3. classification vs  policy learning
+
+Let's move from supervised learning to CartPole.
+
+The architecture can be almost identical.
+
+| Supervised classification              | CartPole Policy Gradient                                    |
+| -------------------------------------- | ----------------------------------------------------------- |
+| Input: image or feature vector \(x\) | Input: state \(s_t\)                                      |
+| Output: class probabilities            | Output: action probabilities                                |
+| Label: correct class \(y\)           | Action: sampled action \(a_t\)                            |
+| Model: classifier                      | Model: policy \(\pi_\theta(a\mid s)\)                    |
+| Loss: negative log-likelihood          | Loss: negative log-probability weighted by return/advantage |
+
+For CartPole:
+
+\[ s_t=[x_t,\dot{x}_t,\theta_t,\dot{\theta}_t] \]
+
+The policy predicts:
+
+\[ \pi_\theta(a_t\mid s_t) \]
+
+For its two actions:
+
+\[ \pi_\theta(a_t\mid s_t)= \begin{bmatrix} P(a_t=0\mid s_t)\\ P(a_t=1\mid s_t) \end{bmatrix} \]
+
+The neural network is still a classifier-like network. The difference is how we obtain the target action and how we calculate the loss.
+
+**3.1 The important difference: where do the labels come from?**
+
+In supervised classification:
+
+```
+Input image → Model → Prediction
+                     ↓
+              Compare with true label
+```
+
+The correct label comes from the dataset.
+
+In Policy Gradient:
+
+```
+State → Policy → Action probability distribution
+                    ↓
+              Sample an action
+                    ↓
+             Environment executes it
+                    ↓
+              Receive reward
+                    ↓
+             Calculate advantage
+```
+
+**There is no externally provided correct action.**
+
+Instead, the agent samples an action from its own policy:
+
+\[ \boxed{ a_t\sim\pi_\theta(\cdot\mid s_t) } \]
+
+The environment tells us **how successful the resulting behavior was through rewards.**
+
+This is why Policy Gradient is not ordinary supervised learning.
+
+However, we can borrow the mathematical machinery of maximum likelihood.
+
+
+#### 4. From maximum likelihood to reward-weighted maximum likelihood
+
+Recall the classification objective:
+
+\[ J_{ML}(\theta)= \frac{1}{N}\sum_{i=1}^{N} \log P(y_i\mid x_i;\theta) \]
+
+What if we replace:
+
+- Input \(x_i\) with state \(s_t\).
+- Label \(y_i\) with sampled action \(a_t\).
+
+We obtain:
+
+\[ J(\theta)= \frac{1}{N}\sum_{i=1}^{N} \log\pi_\theta(a_i\mid s_i) \]
+
+This is maximum likelihood for the sampled state-action pairs.
+
+But this is not yet Policy Gradient.
+
+Why?
+
+Because it treats every sampled action equally, regardless of whether the action led to good or bad outcomes.
+
+We need to introduce the return or advantage.
+
+----
+
+**Policy Gradient with Automatic Differentiation**
 
 Calculating the gradient explicitly:
 
@@ -1674,7 +2072,7 @@ Policy Gradient simply weights each log probability by its return:
 
 \[ \tilde J(\theta) = \frac{1}{N} \sum_i\sum_t \log\pi_\theta(a_t^{(i)}|s_t^{(i)}) \hat Q_t^{(i)} \]
 
-This is essentially reward-weighted maximum likelihood.
+This is essentially **reward-weighted maximum likelihood**.
 
 
 So we construct a **pseudo-loss loss function as weighted maximum likelyhood** whose gradient is the desired policy gradient.
@@ -1691,36 +2089,420 @@ Note: This is a pseudo-objective for gradient computation, not necessarily the o
 
 
 
-### Pseudocode example (with discrete actions):
-**Maximum likelihood**
-```python
 
-# Given:
-# actions - (N*T) x Da tensor of actions
-# states - (N*T) x Ds tensor of states
-# Build the graph:
-logits = policy.predictions(states) # This should return (N*T) x Da tensor of action logits
-negative_likelihoods = tf.nn.softmax_cross_entropy_with_logits(labels=actions, logits=logits)
-loss = tf.reduce_mean(negative_likelihoods)
-gradients = loss.gradients(loss, variables)
+**4.1 Weight each action by its return**
+
+Suppose we collect some trajectories.
+
+Imagine two sampled actions:
+
+| Action    | Result                              | Return |
+| --------- | ----------------------------------- | ------ |
+| \(a_1\) | Contributed to a successful episode | +100   |
+| \(a_2\) | Contributed to a poor episode       | +10    |
+
+We want to reinforce the first action more strongly than the second.
+
+So we weight each log-probability by its return:
+
+\[ \boxed{ \tilde J(\theta)= \frac{1}{N}\sum_{i=1}^{N} \log\pi_\theta(a_i\mid s_i)Q_i } \]
+
+Here, \(Q_i\) represents a return or estimated action value associated with the sampled action.
+
+Taking the gradient:
+
+\[ \nabla_\theta\tilde J(\theta) = \frac{1}{N}\sum_{i=1}^{N} \nabla_\theta\log\pi_\theta(a_i\mid s_i)Q_i \]
+
+This is the **policy-gradient estimator**.
+
+The important connection is:
+
+\[ \boxed{ \text{Policy Gradient} = \text{Reward-weighted maximum likelihood gradient} } \]
+
+More precisely, it is a Monte Carlo estimate of the policy gradient using sampled state-action pairs and return weights.
+
+**4.2 Intution: Why does the weighting work?**
+
+Consider the following cases.
+
+**Case A: Positive advantage**
+
+\[ \hat A_t>0 \]
+
+We want to increase the probability of the sampled action.
+
+Maximizing:
+
+\[ \log\pi_\theta(a_t\mid s_t)\hat A_t \]
+
+encourages the policy to assign a higher probability to that action.
+
+**Case B: Negative advantage**
+
+\[ \hat A_t<0 \]
+
+We want to decrease the probability of the sampled action.
+
+Maximizing the same expression encourages its log-probability to decrease.
+
+**Case C: Zero advantage**
+
+\[ \hat A_t=0 \]
+
+The action contributes no policy-gradient update.
+
+This is exactly what we want: reinforce actions that performed better than expected, discourage actions that performed worse than expected.
+
+#### 5. Why do we need a pseudo-loss?
+
+Now we reach the key implementation question.
+
+Our mathematical objective is to maximize:
+
+\[ \tilde J(\theta)= \frac{1}{N}\sum_{i=1}^{N} \log\pi_\theta(a_i\mid s_i)\hat A_i \]
+
+But PyTorch optimizers such as Adam use gradient descent:
+
+\[ \theta\leftarrow\theta-\alpha\nabla_\theta L(\theta) \]
+
+They minimize a loss.
+
+Therefore, define:
+
+\[ \boxed{ L_{PG}(\theta)= -\frac{1}{N}\sum_{i=1}^{N} \log\pi_\theta(a_i\mid s_i)\hat A_i } \]
+
+Then:
+
+\[ \begin{aligned} \nabla_\theta L_{PG}(\theta) &= -\frac{1}{N}\sum_i \nabla_\theta\log\pi_\theta(a_i\mid s_i)\hat A_i \end{aligned} \]
+
+Gradient descent gives:
+
+\[ \begin{aligned} \theta_{\text{new}} &=\theta-\alpha\nabla_\theta L_{PG}\\ &=\theta+\frac{\alpha}{N} \sum_i\nabla_\theta\log\pi_\theta(a_i\mid s_i)\hat A_i \end{aligned} \]
+
+This is gradient ascent on the policy-gradient objective.
+
+
+We call this a *pseudo-loss* because it is a convenient scalar function whose gradient gives the desired policy-gradient estimator. It is not the original expected-return objective itself.
+
+#### 6. Implement Policy Gradient in PyTorch
+
+Now we can almost directly translate the mathematical equations into code.
+
+Let's use CartPole, where:
+
+- State dimension: 4.
+- Number of actions: 2.
+- Policy output: 2 logits.
+- Action distribution: Categorical.
+
+**6.1 Step 1 — Define the policy network**
+
+```python
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.distributions import Categorical
+
+
+class PolicyNetwork(nn.Module):
+    def __init__(self, obs_dim=4, action_dim=2):
+        super().__init__()
+
+        self.network = nn.Sequential(
+            nn.Linear(obs_dim, 64),
+            nn.Tanh(),
+            nn.Linear(64, action_dim)
+        )
+
+    def forward(self, obs):
+        logits = self.network(obs)
+        return logits
+```
+
+Notice that we return logits, not probabilities.
+
+Why?
+
+Because PyTorch's `Categorical` distribution can construct the probability distribution directly from logits:
+
+You can use it in several ways:
+```python
+# Sample an action
+action = dist.sample()
+
+# Calculate probability of a particular action
+prob = dist.probs[0]
+
+# Calculate log probability of an action
+log_prob = dist.log_prob(action)
+
+# Calculate entropy of the distribution
+entropy = dist.entropy()
 ```
 
 
-**Policy gradient:**
-```python
 
-# Given:
-# actions - (N*T) x Da tensor of actions
-# states - (N*T) x Ds tensor of states
-# q_values – (N*T) x 1 tensor of estimated state-action values (with baseline subtracted)
-# Build the graph:
-logits = policy.predictions(states) # This should return (N*T) x Da tensor of action logits
-negative_likelihoods = tf.nn.softmax_cross_entropy_with_logits(labels=actions, logits=logits)
-weighted_negative_likelihoods = tf.multiply(negative_likelihoods, q_values)
-loss = tf.reduce_mean(weighted_negative_likelihoods)
-gradients = loss.gradients(loss, variables)
+**Supervised classification: cross_entropy()** : 
+- does not sample an action.
+- in Supervised classification, We already know the correct label:
+- It evaluates how well the prediction matches a known label.
+- The training objective is to increase the probability of the correct label.
+
+
+For a classification problem, these two implementations produce the same loss:
+```python
+# Method 1: Cross entropy
+loss1 = nn.functional.cross_entropy(logits, labels)
+
+# Method 2: Categorical log probability
+dist = Categorical(logits=logits)
+loss2 = -dist.log_prob(labels).mean()
+```
+
+**Reinforcement learning: Categorical()**
+- We do not know the correct action in advance. Instead, the policy samples an action, interacts with the environment, and receives a reward.
+
+
+```python
+logits = policy(obs)
+
+dist = Categorical(logits=logits)
+
+# Sample action from the policy
+action = dist.sample()
+
+# Calculate log probability of the sampled action
+log_prob = dist.log_prob(action)
+
+# Later, after collecting rewards and calculating advantages:
+
+# Policy gradient loss
+# Notice that we don't use cross_entropy() here. Instead, we calculate the log probability of each sampled action and weight it by its advantage.
+loss = -(log_probs * advantages.detach()).mean()
+
+optimizer.zero_grad()
+loss.backward()
+optimizer.step()
 
 ```
+
+This is numerically stable and avoids manually implementing softmax.
+
+In reinforcement learning, this is exactly what we want: a probability distribution over possible actions, given the current state.
+
+The deeper connection is that policy gradient uses the same log-likelihood mathematics as maximum likelihood estimation, but replaces the supervised label with a sampled action and introduces the advantage as a weight.
+
+
+
+
+
+
+**6.2 Step 2 — Sample actions during environment interaction**
+
+During trajectory collection:
+
+```
+with torch.no_grad():
+    logits = policy(obs)
+    dist = Categorical(logits=logits)
+
+    action = dist.sample()
+```
+
+Mathematically:
+
+\[ a_t\sim\operatorname{Categorical} \left(\pi_\theta(\cdot\mid s_t)\right) \]
+
+For example:
+
+```
+Policy output:
+    logits = [0.2, 1.0]
+
+Categorical probabilities:
+    [0.31, 0.69]
+
+Sampled action:
+    1
+```
+
+We store the following information during rollout:
+
+```python
+states.append(obs)
+actions.append(action)
+rewards.append(reward)
+```
+
+We will use these samples to calculate the policy gradient later.
+
+**6.3 Step 3 — Calculate returns or advantages**
+
+Suppose we have already collected a batch of trajectories.
+
+For the simplest REINFORCE implementation, calculate the reward-to-go:
+
+\[ G_t=\sum_{t'=t}^{T}\gamma^{t'-t}r_{t'} \]
+
+If we use a baseline:
+
+\[ \hat A_t=G_t-b(s_t) \]
+
+For now, assume the advantages have already been calculated and stored in a tensor.
+
+```python
+states = torch.tensor(states, dtype=torch.float32)
+actions = torch.tensor(actions, dtype=torch.long)
+advantages = torch.tensor(advantages, dtype=torch.float32)
+```
+
+Suppose the shapes are:
+
+```
+states:      [1000, 4]
+actions:     [1000]
+advantages:  [1000]
+```
+
+Here, 1,000 represents the total number of sampled transitions across all trajectories.
+
+**6.4 Step 4 — Calculate log probabilities**
+
+This is the most important line:
+
+```python
+logits = policy(states)
+dist = Categorical(logits=logits)
+log_probs = dist.log_prob(actions)
+```
+
+Let's connect this to the mathematics:
+
+```
+log_probs = dist.log_prob(actions)
+```
+
+computes:
+
+\[ \boxed{ \log\pi_\theta(a_t\mid s_t) } \]
+
+For all 1,000 sampled transitions, the output shape is:
+
+```
+log_probs: [1000]
+```
+
+Notice that we are not calculating the log probability of every possible action.
+
+We calculate the log probability of the **action that was actually sampled**.
+
+This is exactly what REINFORCE requires.
+
+**6.5 Step 5 — Construct the pseudo-loss**
+
+The mathematical equation is:
+
+\[ L_{PG}(\theta)= -\frac{1}{N}\sum_{i=1}^{N} \log\pi_\theta(a_i\mid s_i)\hat A_i \]
+
+Its PyTorch implementation is:
+
+```
+loss = -(log_probs * advantages.detach()).mean()
+```
+
+Let's break it down:
+
+| Code                     | Mathematical meaning                   |
+| ------------------------ | -------------------------------------- |
+| `log_probs`              | \(\log\pi_\theta(a_i\mid s_i)\)     |
+| `advantages`             | \(\hat A_i\)                         |
+| `log_probs * advantages` | Weighted log-likelihood                |
+| Negative sign            | Convert maximization into minimization |
+| `.mean()`                | Average across sampled transitions     |
+
+**Why&#x20;**`advantages.detach()`**?**
+
+This is an important detail.
+
+The advantage is a weighting factor for the policy-gradient update. We do not want the policy optimizer to change the advantage itself to artificially reduce the loss.
+
+Therefore:
+
+```
+advantages.detach()
+```
+
+tells PyTorch not to propagate gradients through the advantage calculation.
+
+In mathematical notation, during this policy update, we treat:
+
+\[ \hat A_i=\operatorname{stopgrad}(\hat A_i) \]
+
+If the advantages are already computed from NumPy arrays or otherwise have no computation graph, `.detach()` is not strictly necessary, but it is a useful explicit convention.
+
+**6.6 Step 6 — Backpropagation and parameter update**
+
+```python
+optimizer.zero_grad()
+loss.backward()
+optimizer.step()
+```
+
+This is identical to ordinary supervised learning.
+
+But the loss is different.
+
+The complete policy update looks like this:
+
+```python
+def update_policy(policy, optimizer, states, actions, advantages):
+
+    # Forward pass
+    logits = policy(states)
+
+    # Construct categorical action distribution
+    dist = Categorical(logits=logits)
+
+    # Log probability of each sampled action
+    log_probs = dist.log_prob(actions)
+
+    # Reward-weighted maximum likelihood pseudo-loss
+    loss = -(log_probs * advantages.detach()).mean()
+
+    # Backpropagation
+    optimizer.zero_grad()
+    loss.backward()
+
+    # Update policy parameters
+    optimizer.step()
+
+    return loss.item()
+```
+
+Core Policy Gradient implementation
+
+This is the central idea you need to understand for the homework.
+
+#### 7. Connect PyTorch implementation to the original classification loss
+
+There is an especially useful observation here.
+
+In classification, we used:
+
+```
+loss = F.cross_entropy(logits, labels)
+```
+
+Recall that cross-entropy with integer class labels is equivalent to:
+
+\[ L_{CE}=-\frac{1}{N}\sum_i\log\pi_\theta(y_i\mid x_i) \]
+
+For Policy Gradient, we use:
+
+\[ L_{PG}=-\frac{1}{N}\sum_i \hat A_i\log\pi_\theta(a_i\mid s_i) \]
+
+
+
 
 
 
@@ -1735,6 +2517,157 @@ Mathematically:
 Minimizing \(L\) is equivalent to maximizing the pseudo-objective.
 
 There is a subtlety here: the advantage/return weights should be treated as fixed targets during the policy update (stop-gradient), rather than allowing gradients to flow through them.
+
+
+
+**Policy gradient:**
+
+```python
+# Given:
+# actions - (N*T) x Da tensor of actions
+# states - (N*T) x Ds tensor of states
+# q_values – (N*T) x 1 tensor of estimated state-action values (with baseline subtracted)
+
+# Build the graph:
+logits = policy(states) # This should return (N*T) x Da tensor of action 
+#  the policy is stochastic ,This is the policy's probability distribution.
+dist = Categorical(logits=logits)  
+# Sample an action following the policy's probability distribution.
+# The sampling process is stochastic.
+actions = dist.sample()
+
+# Both implementations are mathematically equivalent:
+# method-1
+# Why `reduction="none"`? 
+# The default `reduction="mean"` would average the losses too early.
+# Because we need an individual loss for every sampled action before multiplying it by its advantage. 
+negative_log_likelihood = F.cross_entropy(    logits,    actions,    reduction="none")
+loss = (negative_log_likelihood * advantages.detach()).mean()
+
+
+# Method-2:
+# How likely was the action we just selected, according to our current policy? Express that likelihood in logarithmic form.
+log_prob = dist.log_prob(actions)
+loss = -(log_prob* advantages.detach()).mean()
+
+
+# Backpropagation
+optimizer.zero_grad()
+loss.backward()
+optimizer.step()
+
+```
+
+
+| Operation    | Mathematical meaning             | Purpose                                   |
+| ------------ | -------------------------------- | ----------------------------------------- |
+| `sample()`   | \(a\sim\pi_\theta(\cdot\|s)\) | Select an action                          |
+| `log_prob()` | \(\log\pi_\theta(a\|s)\)      | Evaluate the selected action's likelihood |
+
+Also, `sample()` is not differentiable through the sampled action itself. However, `log_prob()` is differentiable with respect to the policy parameters.
+
+
+
+
+#### 8. A subtle but important distinction: why this is not ordinary supervised learning
+
+Let's compare the two training processes.
+
+**Supervised classification**
+- Input \(x\) + Ground-truth label \(y\)
+- Calculate \(-\log P(y\mid x)\)
+- Minimize classification loss
+
+**Policy Gradient**
+- State \(s\) → Sample action \(a\) → Environment → Reward
+- Calculate \(-\hat A\log P(a\mid s)\)
+- Minimize policy-gradient pseudo-loss
+
+There are three major differences:
+
+1. **The labels are generated by the policy itself.** There is no external ground-truth action.
+2. **The loss is weighted by the outcome.** The advantage determines whether an action should become more or less likely.
+3. **The training data distribution depends on the policy.** Updating the policy changes which states and actions will be sampled in future rollouts.
+
+The third point is particularly important.
+
+In supervised learning, the dataset is usually treated as fixed.
+
+In on-policy reinforcement learning, changing the policy changes the distribution of future trajectories:
+
+\[ \tau\sim p_\theta(\tau) \]
+
+This is one reason Policy Gradient training can be noisier and more sensitive to hyperparameters.
+
+#### 9. One mathematical detail to remember
+
+The lecture writes:
+
+\[ \tilde J(\theta)= \frac{1}{N}\sum_i\sum_t \log\pi_\theta(a_t^{(i)}\mid s_t^{(i)}) \hat Q_t^{(i)} \]
+
+In the PyTorch implementation, we often flatten all transitions and take a mean:
+
+```
+loss = -(log_probs * advantages).mean()
+```
+
+These expressions can differ by a constant scaling factor depending on whether the normalization is by:
+
+- Number of trajectories.
+- Total number of transitions.
+- Number of trajectories and time steps.
+
+A constant positive scaling does not change the theoretical gradient direction, but it does change its magnitude. Consequently, it can affect the effective learning rate and training behavior.
+
+Also, the actions in the batch were sampled using the policy before the update. During optimization, we recompute their log probabilities using the current policy parameters. This is essential for obtaining the gradient.
+
+#### 10. Knowledge check: test your understanding
+
+Try reasoning through these three questions.
+
+**Question 1 — Classification connection**
+
+Why is this:
+
+```
+loss = F.cross_entropy(logits, actions)
+```
+
+not sufficient for Policy Gradient?
+
+**Question 2 — Advantage weighting**
+
+Suppose:
+
+```
+log_prob = -0.5advantage = 10.0
+```
+
+What is the weighted pseudo-loss?
+
+What happens to the selected action's probability after a gradient-descent update?
+
+**Question 3 — Negative advantage**
+
+Suppose:
+
+```
+log_prob = -0.5advantage = -10.0
+```
+
+What is the weighted pseudo-loss now?
+
+Does gradient descent increase or decrease the probability of the sampled action?
+
+These questions test whether you understand the relationship between maximum likelihood, the sign of the advantage, and gradient descent—not just the PyTorch syntax.
+
+**My suggested next step:** Implement the `Categorical`-based policy loss yourself in your CS285 `PGAgent` and compare its gradients with the cross-entropy implementation. They should agree, up to numerical precision, when given identical logits, actions, and advantages.
+
+
+
+
+
+
 
 ### Practical considerations
 
@@ -1756,7 +2689,7 @@ Policy Gradient is not supervised learning. Its gradient estimates are inherentl
 
 The following diagram summarizes the evolution from basic REINFORCE to the variance-reduced implementation.
 
-## Policy Gradient Training Pipeline
+### Policy Gradient Training Pipeline
 
 1. Policy Network : \(\pi_\theta(a_t|s_t)\)
 

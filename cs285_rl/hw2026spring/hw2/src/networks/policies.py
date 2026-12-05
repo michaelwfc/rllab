@@ -6,7 +6,7 @@ from torch import optim
 
 import numpy as np
 import torch
-from torch import distributions
+from torch.distributions import Categorical
 
 from infrastructure import pytorch_util as ptu
 
@@ -60,7 +60,15 @@ class MLPPolicy(nn.Module):
     def get_action(self, obs: np.ndarray) -> np.ndarray:
         """Takes a single observation (as a numpy array) and returns a single action (as a numpy array)."""
         # TODO: implement get_action
-        action = None
+        if self.discrete:
+          logits = self.forward(obs)
+          dist = Categorical(logits=logits)
+          action = dist.sample()
+          return action
+          
+        else:
+          # TODO:
+          pass
 
         return action
 
@@ -72,10 +80,13 @@ class MLPPolicy(nn.Module):
         """
         if self.discrete:
             # TODO: define the forward pass for a policy with a discrete action space.
-            pass
+            logits = self.logits_net(obs)
+            return logits
         else:
             # TODO: define the forward pass for a policy with a continuous action space.
-            pass
+            mean = self.mean_net(obs)
+            logstd = self.logstd(obs)
+            return mean, logstd
 
     def update(self, obs: np.ndarray, actions: np.ndarray, *args, **kwargs) -> dict:
         """
@@ -95,16 +106,24 @@ class MLPPolicyPG(MLPPolicy):
         advantages: np.ndarray,
     ) -> dict:
         """Implements the policy gradient actor update."""
+        # obs = (transactions, obs_dim) 
+        # actions = (transactions, act_dim)
+        # advantages = (transactions,)
         obs = ptu.from_numpy(obs)
-        actions = ptu.from_numpy(actions)
+        actions = ptu.from_numpy(actions).long()
         advantages = ptu.from_numpy(advantages)
-
+        
+    
         # TODO: compute the policy gradient actor loss
-        loss = None
-
+        logits = self.forward(obs=obs)
+        negitive_log_prob =  torch.nn.functional.cross_entropy(logits, target=actions,reduce=None)
+        # We want to maximize the expected return, But PyTorch optimizers perform gradient descent, minimizing a loss.
+        loss = -(negitive_log_prob*advantages.detach()).mean()
+        
         # TODO: perform an optimizer step
-        pass
-
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()  
         return {
             "Actor Loss": loss.item(),
         }

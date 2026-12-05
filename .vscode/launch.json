@@ -18,45 +18,32 @@
       }
     },
     {
-      "name": "FastAPI (Debug)",
-      "type": "debugpy",
-      "request": "launch",
-      "module": "uvicorn",
-      "args": [
-        "apps.chatbot_app:init_app",
-        "--factory",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8000",
-        "--timeout-keep-alive",
-        "300",
-        "--timeout-graceful-shutdown",
-        "30"
-      ],
-      "jinja": true,
-      "justMyCode": false,
-      "env": {
-        "PYTHONPATH": "${workspaceFolder}${pathSeparator}src;${workspaceFolder}${pathSeparator}tutorials",
-        "FASTAPI_DEBUG": "1"
+      "name":"Debug: CS285-hw2-run",
+      // uv run src/scripts/run.py --env_name CartPole-v0 -n 100 -b 1000 --exp_name cartpole
+      "type":"debugpy",
+      "request":"launch",
+      "program":"${workspaceFolder}/cs285_rl/hw2026spring/hw2/src/scripts/run.py",
+      "cwd":"${workspaceFolder}/cs285_rl/hw2026spring/hw2/",
+      "args":["--env_name","CartPole-v0","-n","100","-b","1000","--exp_name","cartpole"],
+      "console":"integratedTerminal",
+      "justMyCode":false,
+       "env": {
+        "PYTHONPATH": "${workspaceFolder}/cs285_rl/hw2026spring/hw2/src"
       }
     },
     {
-      "name": "Streamlit (Debug)",
-      "type": "debugpy",
-      "request": "launch",
-      "module": "streamlit",
-      "args": ["run", "${workspaceFolder}${pathSeparator}src${pathSeparator}frontends${pathSeparator}chatbot_UI.py", "--server.port", "8501"],
-      "env": {
-        "PYTHONPATH": "${workspaceFolder}${pathSeparator}src;${workspaceFolder}${pathSeparator}tutorials",
-        "STREAMLIT_DEBUG": "1"
+      "name":"Debug: CS285-hw2-file",
+      // uv run src/scripts/run.py --env_name CartPole-v0 -n 100 -b 1000 --exp_name cartpole
+      "type":"debugpy",
+      "request":"launch",
+      "program": "${file}",
+      "cwd":"${workspaceFolder}/cs285_rl/hw2026spring/hw2/",
+      "args":["--env_name","CartPole-v0","-n","100","-b","1000","--exp_name","cartpole"],
+      "console":"integratedTerminal",
+      "justMyCode":false,
+       "env": {
+        "PYTHONPATH": "${workspaceFolder}/cs285_rl/hw2026spring/hw2/src"
       }
     }
-  ],
-  "compounds": [
-        {
-            "name": "Debug: FastAPI + Streamlit",
-            "configurations": ["FastAPI (Debug)", "Streamlit (Debug)"]
-        }
-    ]
+  ]
 }

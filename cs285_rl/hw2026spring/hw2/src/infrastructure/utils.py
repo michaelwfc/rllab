@@ -6,6 +6,7 @@ import gym
 import cv2
 from infrastructure import pytorch_util as ptu
 from typing import Dict, Tuple, List
+import torch
 
 ############################################
 ############################################
@@ -15,6 +16,7 @@ def sample_trajectory(
     env: gym.Env, policy: MLPPolicy, max_length: int, render: bool = False
 ) -> Dict[str, np.ndarray]:
     """Sample a rollout in the environment from a policy."""
+    # Environment provides observation, ob = [state_dim]
     ob = env.reset()
     obs, acs, rewards, next_obs, terminals, image_obs = [], [], [], [], [], []
     steps = 0
@@ -30,14 +32,36 @@ def sample_trajectory(
             )
 
         # TODO use the most recent ob to decide what to do
-        ac = None
+        # Sample an action from the policy distribution
+        ac = policy.get_action(torch.tensor(ob)) # (action_dim,)
 
         # TODO: take that action and get reward and next ob
-        next_ob, rew, done, info = None, None, None, None
+        # Older Gym versions commonly use:
+        # Variable	Meaning
+        # next_ob	State after taking the action
+        # rew	Reward received for that transition
+        # done	Whether the episode has ended
+        # info	Additional environment information, TimeLimit.truncated=False indicates this was not the Gym time-limit cutoff.
 
+        next_ob, rew, done, info = env.step(action=ac.item())
+        
         # TODO rollout can end due to done, or due to max_length
         steps += 1
-        rollout_done = None
+        rollout_done = True if steps>=max_length or done==True else False
+        
+        # In CartPole, getting done=True does not mean the reward for that step must be zero.
+        # In fact, receiving reward=1.0 on the terminal step is the expected behavior.
+        # The terminal transition is still a valid transition:
+        # The environment gives the reward associated with that transition, then reports that the episode has terminated.
+
+        # Your code currently records both as rollout_done=True. This is a simplified implementation used by some older RL assignments, but it can lose information about whether bootstrapping should occur.
+        # Modern Gymnasium makes this distinction explicit:
+        # In modern Gymnasium, the usual interface is:
+        # next_obs, reward, terminated, truncated, info = env.step(action)
+        # terminated=True: the MDP episode genuinely ended.
+        # truncated=True: the episode was stopped by an external time limit.
+        # done = terminated or truncated
+        # For value-function bootstrapping, this distinction matters.
 
         # record result of taking that action
         obs.append(ob)
@@ -47,10 +71,10 @@ def sample_trajectory(
         terminals.append(rollout_done)
 
         ob = next_ob  # jump to next timestep
-
-        # end the rollout if the rollout ended
+                # end the rollout if the rollout ended
         if rollout_done:
             break
+
 
     return {
         "observation": np.array(obs, dtype=np.float32),
@@ -95,7 +119,22 @@ def sample_n_trajectories(
 
 
 def compute_metrics(trajs, eval_trajs):
-    """Compute metrics for logging."""
+    """Compute metrics for logging.
+    Metric	Meaning	Your Iteration 99
+    Eval_AverageReturn	Average total reward across evaluation episodes	9.37
+    Eval_StdReturn	Standard deviation of evaluation returns	0.65
+    Eval_MaxReturn	Best evaluation episode return	10
+    Eval_MinReturn	Worst evaluation episode return	8
+    Eval_AverageEpLen	Average evaluation episode length	9.37
+    Train_AverageReturn	Average return from training episodes	9.38
+    Train_StdReturn	Standard deviation of training returns	0.72
+    Train_MaxReturn	Best training episode return	11
+    Train_MinReturn	Worst training episode return	8
+    Actor Loss	Policy-gradient loss for this iteration	-0.076
+    Train_EnvstepsSoFar	Cumulative environment transitions collected	100,462
+    TimeSinceStart	Elapsed training time in seconds	26.99
+    
+    """
 
     # returns, for logging
     train_returns = [traj["reward"].sum() for traj in trajs]

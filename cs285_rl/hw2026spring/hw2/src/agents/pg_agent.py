@@ -62,11 +62,39 @@ class PGAgent(nn.Module):
         """
 
         # step 1: calculate Q values of each (s_t, a_t) point, using rewards (r_0, ..., r_t, ..., r_T)
+        # Calculate Q-values per episode: Preserve episode boundaries
         q_values: Sequence[np.ndarray] = self._calculate_q_vals(rewards)
 
-        # TODO: flatten the lists of arrays into single arrays, so that the rest of the code can be written in a vectorized
-        # way. obs, actions, rewards, terminals, and q_values should all be arrays with a leading dimension of `batch_size`
-        # beyond this point.
+        # TODO: flatten the lists of arrays into single arrays, so that the rest of the code can be written in a vectorized way. obs, actions, rewards, terminals, and q_values should all be arrays with a leading dimension of `batch_size` beyond this point.
+        
+        
+        # The goal is to make subsequent calculations, such as advantage estimation and policy-gradient training, operate on the entire batch using NumPy/PyTorch vectorized operations instead of processing one episode at a time.
+        # data transformation： converting a batch of variable-length trajectories into flat arrays of individual transitions.
+        # 1. Before flattening: data is organized by episode
+        # Data	Episode 1	Episode 2	Episode 3
+        # obs	(3, obs_dim)	(2, obs_dim)	(4, obs_dim)
+        # actions	(3,)	(2,)	(4,)
+        # rewards	(3,)	(2,)	(4,)
+        # 2. After flattening: data is organized by transition
+        # Instead of organizing data by episode, concatenate all transitions together.
+        # obs.shape = (9, obs_dim)
+        # actions.shape = (9,)
+        # rewards.shape = (9,)
+        obs = np.concatenate(obs,axis=0)
+        actions = np.concatenate(actions,axis=0)
+        rewards = np.concatenate(rewards,axis=0)
+        q_values = np.concatenate(q_values,axis=0)
+        # 3. What does batch_size mean here?
+        # \(N\): number of collected episodes.
+        # \(T_i\): length of episode \(i\).
+        # batch_size: total number of transitions collected.
+        # It does NOT mean the number of episodes. This distinction is important because policy-gradient training operates on individual state-action transitions.
+        # 4. Why flatten? To enable vectorized computation
+        # No episode-level Python loop is needed for the neural-network forward pass or policy-gradient loss.
+        # 5. A critical detail: calculate Q-values BEFORE flattening
+        # Because reward-to-go must be calculated independently within each episode.
+        
+        
 
         # step 2: calculate advantages from Q values
         advantages: np.ndarray = self._estimate_advantage(
@@ -75,7 +103,7 @@ class PGAgent(nn.Module):
 
         # step 3: use all datapoints (s_t, a_t, adv_t) to update the PG actor/policy
         # TODO: update the PG actor/policy network once using the advantages
-        info: dict = None
+        info: dict = self.actor.update(obs, actions, advantages)
 
         # step 4: if needed, use all datapoints (s_t, a_t, q_t) to update the PG critic/baseline
         if self.critic is not None:
@@ -93,15 +121,35 @@ class PGAgent(nn.Module):
 
         Note that all entries of the output list should be the exact same because each sum is from 0 to T (and doesn't
         involve t)!
+    
         """
-        return None
+
+        T= len(rewards)
+        indices = np.arange(T)
+        discount_factors = self.gamma**indices
+        q_sum = np.multiply(rewards, discount_factors).sum()
+        q = np.array([q_sum]*T)
+          
+        return q
 
     def _discounted_reward_to_go(self, rewards: Sequence[float]) -> Sequence[float]:
         """
         Helper function which takes a list of rewards {r_0, r_1, ..., r_t', ... r_T} and returns a list where the entry
         in each index t is sum_{t'=t}^T gamma^(t'-t) * r_{t'}.
         """
-        return None
+        T= len(rewards)
+        # Handle an empty episode
+        if T == 0:
+            return np.array([], dtype=np.float32)
+
+        # Preallocate output array
+        q = np.zeros(T, dtype=np.float32)
+        q[T-1]= rewards[T-1]
+        
+        for t in range(T-2,-1,-1):
+          q[t] = rewards[t] + self.gamma*q[t+1]
+   
+        return q
 
     def _calculate_q_vals(self, rewards: Sequence[np.ndarray]) -> Sequence[np.ndarray]:
         """Monte Carlo estimation of the Q function."""
@@ -111,12 +159,30 @@ class PGAgent(nn.Module):
             # trajectory at each point.
             # In other words: Q(s_t, a_t) = sum_{t'=0}^T gamma^t' r_{t'}
             # TODO: use the helper function self._discounted_return to calculate the Q-values
-            q_values = None
+            """
+              The input rewards:  is a list of rewards from each episode with differenct length
+              Target: calculate discounted rewards for each episode independently, using a discount-factor sequence whose length matches that episode's length.
+              
+              The key idea is that episodes have different lengths, so you should generate the discount sequence dynamically for each episode rather than creating one fixed-length sequence for the entire batch.
+              
+              percedo code: 
+              qs= []
+              for episode_rewards in rewards:
+                T= len(episode_rewards)
+                indices = =np.arange(T)
+                discount_factors = gamma**indices
+                q = np.multiply(episode_rewards, discount_factors)
+                qs.append(q)
+
+              You would repeat this operation for every episode in the outer list.
+            
+            """
+            q_values = [self._discounted_return(rewards=episode_rewards) for episode_rewards in rewards]
         else:
             # Case 2: in reward-to-go PG, we only use the rewards after timestep t to estimate the Q-value for (s_t, a_t).
             # In other words: Q(s_t, a_t) = sum_{t'=t}^T gamma^(t'-t) * r_{t'}
             # TODO: use the helper function self._discounted_reward_to_go to calculate the Q-values
-            q_values = None
+            q_values = [self._discounted_reward_to_go(rewards=episode_rewards) for episode_rewards in rewards]
 
         return q_values
 
@@ -133,7 +199,7 @@ class PGAgent(nn.Module):
         """
         if self.critic is None:
             # TODO: if no baseline, then what are the advantages?
-            advantages = None
+            advantages = q_values
         else:
             # TODO: run the critic and use it as a baseline
             values = None
