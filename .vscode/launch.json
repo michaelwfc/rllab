@@ -24,7 +24,16 @@
       "request":"launch",
       "program":"${workspaceFolder}/cs285_rl/hw2026spring/hw2/src/scripts/run.py",
       "cwd":"${workspaceFolder}/cs285_rl/hw2026spring/hw2/",
-      "args":["--env_name","CartPole-v0","-n","100","-b","1000","--exp_name","cartpole"],
+      // "args":["--env_name","CartPole-v0","-n","100","-b","1000","--exp_name","cartpole_fixed"],
+      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-rtg", "--exp_name","cartpole_rtg_fixed"],
+      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-na", "--exp_name","cartpole_na_fixed"],
+      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-rtg", "-na", "--exp_name","cartpole_rtg_na_fixed"],
+        //  "args":["--env_name","CartPole-v0","-n","100","-b","4000","--exp_name","cartpole_lb_fixed"],
+        // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","--exp_name","cartpole_lb_rtg_fixed"],
+         "args":["--env_name","CartPole-v0","-n","100","-b","4000","-na","--exp_name","cartpole_lb_na_fixed"],
+          // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","-na","--exp_name","cartpole_lb_rtg_na_fixed"],
+        
+
       "console":"integratedTerminal",
       "justMyCode":false,
        "env": {
