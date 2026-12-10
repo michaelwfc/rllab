@@ -15,7 +15,22 @@ import torch
 def sample_trajectory(
     env: gym.Env, policy: MLPPolicy, max_length: int, render: bool = False
 ) -> Dict[str, np.ndarray]:
-    """Sample a rollout in the environment from a policy."""
+    """Sample a rollout in the environment from a policy.
+    
+    REINFORCE: Sample from the policy (stochastic action)
+
+    Why does REINFORCE sample actions instead of always using the max probalbity/mean?
+    If we always select the most probable action \(a_1\), we never discover that \(a_2\) produces a much higher reward.
+    Sampling allows the agent to explore different actions.
+    More importantly, REINFORCE learns by adjusting the probability of sampled actions according to their advantages:
+    - Positive advantage: increase the probability of the sampled action.
+    - Negative advantage: decrease the probability of the sampled action.
+    This is the core mechanism behind stochastic policy-gradient learning.
+    
+    
+    The distinction is that training needs exploration and a valid policy-gradient estimator, while evaluation usually wants stable performance.
+    
+    """
     # Environment provides observation, ob = [state_dim]
     ob = env.reset()
     obs, acs, rewards, next_obs, terminals, image_obs = [], [], [], [], [], []
@@ -33,7 +48,9 @@ def sample_trajectory(
 
         # TODO use the most recent ob to decide what to do
         # Sample an action from the policy distribution
-        ac = policy.get_action(torch.tensor(ob)) # (action_dim,)
+        # The intention is to ensure that observations are converted to the expected dtype.
+        # By default, PyTorch neural network parameters (nn.Linear, etc.) use torch.float32 (single precision), not torch.float64 (double precision).
+        ac = policy.get_action(torch.tensor(ob,dtype=torch.float32)) # (action_dim,)
 
         # TODO: take that action and get reward and next ob
         # Older Gym versions commonly use:
@@ -43,7 +60,28 @@ def sample_trajectory(
         # done	Whether the episode has ended
         # info	Additional environment information, TimeLimit.truncated=False indicates this was not the Gym time-limit cutoff.
 
-        next_ob, rew, done, info = env.step(action=ac.item())
+        
+        # action clipping in HalfCheetah.
+        # There are two approaches:
+        # 1. Simple clipping (common in introductory RL implementations): Sample from a Gaussian, clip the action, but calculate log probability using the original Gaussian. This is an approximation.
+        # 2. Correct bounded policy (mathematically principled): Transform a Gaussian sample through tanh, then calculate the log probability of the transformed action using the change-of-variables formula.
+        env_action = prepare_env_action(env,action=ac)
+        
+        # One call to env.step(env_action) means one environment time step, not one fixed amount of real-world computer time.
+        # The duration represented by one step depends on the environment's simulation configuration.
+        # The environment advances its simulated world, calculates the reward, and returns the next observation.
+        #   The important distinction is between:
+        # - Simulation time: How much time passes in the simulated physical world.
+        # - Wall-clock time: How long your computer takes to execute env.step().
+        # CartPole: one step = 0.02 seconds
+        # In the standard Gym CartPole environment, the physical simulation uses：\delta t=0.02
+        
+        # HalfCheetah: one step = 0.05 seconds
+        # HalfCheetah-v4 uses MuJoCo for physical simulation.
+        # frame_skip = 5
+        # model.opt.timestep = 0.01
+        
+        next_ob, rew, done, info = env.step(action=env_action)
         
         # TODO rollout can end due to done, or due to max_length
         steps += 1
@@ -71,7 +109,7 @@ def sample_trajectory(
         terminals.append(rollout_done)
 
         ob = next_ob  # jump to next timestep
-                # end the rollout if the rollout ended
+        # end the rollout if the rollout ended
         if rollout_done:
             break
 
@@ -85,6 +123,33 @@ def sample_trajectory(
         "terminal": np.array(terminals, dtype=np.float32),
     }
 
+def prepare_env_action(env: gym.Env, action: torch.Tensor):
+    if isinstance(env.action_space, gym.spaces.Box):
+        # Continuous action space
+        action = torch.clamp(
+            action,
+            min=torch.as_tensor(env.action_space.low, device=action.device),
+            max=torch.as_tensor(env.action_space.high, device=action.device)
+        )
+        # return action.squeeze(0).detach().cpu().numpy()
+
+    elif isinstance(env.action_space, gym.spaces.Discrete):
+        # Discrete action space
+        # return int(action.item())
+        pass
+
+    else:
+        raise NotImplementedError(f"Unsupported action space: {env.action_space}")
+            
+    # This works because:
+    # - CartPole: a scalar tensor becomes a NumPy scalar.
+    # - HalfCheetah: a six-element tensor becomes a NumPy array of shape (6,).
+    # action=ac.item(): .item() extracts a Python scalar from a tensor containing exactly one element.
+    if isinstance(action,torch.Tensor):
+      # remove the batch dimension before calling env.step(): (1, 6) -> (6, )
+      action = action.squeeze(0).detach().cpu().numpy()
+    return action
+            
 
 def sample_trajectories(
     env: gym.Env,
@@ -93,7 +158,11 @@ def sample_trajectories(
     max_length: int,
     render: bool = False,
 ) -> Tuple[List[Dict[str, np.ndarray]], int]:
-    """Collect rollouts using policy until we have collected min_timesteps_per_batch steps."""
+    """Collect rollouts using policy until we have collected min_timesteps_per_batch steps.
+    Training: sample trajectories to estimate gradients and update the policy.
+    Evaluation: sample trajectories to estimate performance, without updating the policy.
+
+    """
     timesteps_this_batch = 0
     trajs = []
     while timesteps_this_batch < min_timesteps_per_batch:

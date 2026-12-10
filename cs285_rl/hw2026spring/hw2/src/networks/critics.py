@@ -15,7 +15,7 @@ class ValueCritic(nn.Module):
 
     def __init__(
         self,
-        ob_dim: int,
+        ob_dim: int, 
         n_layers: int,
         layer_size: int,
         learning_rate: float,
@@ -36,18 +36,36 @@ class ValueCritic(nn.Module):
 
     def forward(self, obs: torch.Tensor) -> torch.Tensor:
         # TODO: implement the forward pass of the critic network
-        pass
+        values = self.network(obs)
+        # Squeeze the last dimension from (batch_size, 1) a 2D tensor to get a shape of (batch_size,) 1D tensor, to match the return/advanctage
+        values=  values.squeeze(-1)  
+        return values
+        
 
     def update(self, obs: np.ndarray, q_values: np.ndarray) -> dict:
+        """You collected a batch of trajectories, so you have training data:
+        \[\mathcal D=\{(s_t,a_t,G_t)\}_{t=1}^{N}\]
+
+        For critic training, we primarily need the pairs:
+        \[\{(s_t,G_t)\}_{t=1}^{N}\]
+
+        The action \(a_t\) is not directly needed to train a state-value baseline.
+        """
         obs = ptu.from_numpy(obs)
         q_values = ptu.from_numpy(q_values)
 
         # TODO: compute the loss using the observations and q_values
-        loss = None
+        values= self.forward(obs)
+        values = values.squeeze(-1)
+        # mean square error between the predict_values and q_values
+        # loss = (values - q_values)**2.mean()
+        loss = F.mse_loss(values,q_values)
 
         # TODO: perform an optimizer step
-        pass
-
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()
+        
         return {
             "Baseline Loss": loss.item(),
         }

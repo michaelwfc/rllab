@@ -24,14 +24,19 @@
       "request":"launch",
       "program":"${workspaceFolder}/cs285_rl/hw2026spring/hw2/src/scripts/run.py",
       "cwd":"${workspaceFolder}/cs285_rl/hw2026spring/hw2/",
-      // "args":["--env_name","CartPole-v0","-n","100","-b","1000","--exp_name","cartpole_fixed"],
-      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-rtg", "--exp_name","cartpole_rtg_fixed"],
-      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-na", "--exp_name","cartpole_na_fixed"],
-      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-rtg", "-na", "--exp_name","cartpole_rtg_na_fixed"],
-        //  "args":["--env_name","CartPole-v0","-n","100","-b","4000","--exp_name","cartpole_lb_fixed"],
-        // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","--exp_name","cartpole_lb_rtg_fixed"],
-         "args":["--env_name","CartPole-v0","-n","100","-b","4000","-na","--exp_name","cartpole_lb_na_fixed"],
-          // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","-na","--exp_name","cartpole_lb_rtg_na_fixed"],
+      // "args":["--env_name","CartPole-v0","-n","100","-b","1000","--exp_name","cartpole"],
+      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-rtg", "--exp_name","cartpole_rtg"],
+      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-na", "--exp_name","cartpole_na"],
+      // "args": ["--env_name","CartPole-v0","-n","100","-b","1000","-rtg", "-na", "--exp_name","cartpole_rtg_na"],
+      // "args":["--env_name","CartPole-v0","-n","100","-b","4000","--exp_name","cartpole_lb"],
+      // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","--exp_name","cartpole_lb_rtg"],
+      // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-na","--exp_name","cartpole_lb_na"],
+      // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","-na","--exp_name", "cartpole_lb_rtg_na"],
+      // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","-na", "--video_log_freq", "10", "--exp_name", "cartpole_lb_rtg_na_video"],
+
+        "args":["--env_name","HalfCheetah-v4","-n","100","-b","5000","-eb","3000","-rtg","--discount","0.95","-lr","0.01","--exp_name", "cheetah-02"],
+
+        
         
 
       "console":"integratedTerminal",

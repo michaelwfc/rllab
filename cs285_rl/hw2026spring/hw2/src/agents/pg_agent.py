@@ -108,7 +108,13 @@ class PGAgent(nn.Module):
         # step 4: if needed, use all datapoints (s_t, a_t, q_t) to update the PG critic/baseline
         if self.critic is not None:
             # TODO: perform `self.baseline_gradient_steps` updates to the critic/baseline network
-            critic_info = None
+            # It means: use the collected training data to train the critic (value network) multiple times, where the number of training iterations is controlled by self.baseline_gradient_steps.
+            critic_losses = []
+            for i in range(self.baseline_gradient_steps):
+              critic_loss = self.critic.update(obs=obs, q_values=q_values)
+              critic_losses.append(critic_loss.item())
+              
+            critic_info = {"Critic Mean Loss":np.mean(critic_losses)}
 
             info.update(critic_info)
 
@@ -136,6 +142,10 @@ class PGAgent(nn.Module):
         """
         Helper function which takes a list of rewards {r_0, r_1, ..., r_t', ... r_T} and returns a list where the entry
         in each index t is sum_{t'=t}^T gamma^(t'-t) * r_{t'}.
+        For CS285, I would actually recommend understanding the reverse recurrence:
+        \[\boxed{G_t=r_t+\gamma G_{t+1}}\]
+        with:\[G_{T-1}=r_{T-1}\]
+        This is \(O(T)\), whereas explicitly constructing and multiplying the triangular matrix costs \(O(T^2)\).
         """
         T= len(rewards)
         # Handle an empty episode
@@ -202,12 +212,12 @@ class PGAgent(nn.Module):
             advantages = q_values
         else:
             # TODO: run the critic and use it as a baseline
-            values = None
+            values = self.critic.forward(obs)
             assert values.shape == q_values.shape
 
             if self.gae_lambda is None:
                 # TODO: if using a baseline, but not GAE, what are the advantages?
-                advantages = None
+                advantages = q_values - values
             else:
                 # TODO: implement GAE
                 batch_size = obs.shape[0]
