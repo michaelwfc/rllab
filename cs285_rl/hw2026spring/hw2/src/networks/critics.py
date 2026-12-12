@@ -66,6 +66,4 @@ class ValueCritic(nn.Module):
         loss.backward()
         self.optimizer.step()
         
-        return {
-            "Baseline Loss": loss.item(),
-        }
+        return  loss.item()

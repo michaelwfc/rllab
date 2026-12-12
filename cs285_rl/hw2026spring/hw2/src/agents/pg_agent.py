@@ -112,7 +112,7 @@ class PGAgent(nn.Module):
             critic_losses = []
             for i in range(self.baseline_gradient_steps):
               critic_loss = self.critic.update(obs=obs, q_values=q_values)
-              critic_losses.append(critic_loss.item())
+              critic_losses.append(critic_loss)
               
             critic_info = {"Critic Mean Loss":np.mean(critic_losses)}
 
@@ -212,12 +212,13 @@ class PGAgent(nn.Module):
             advantages = q_values
         else:
             # TODO: run the critic and use it as a baseline
+            obs = ptu.from_numpy(obs)
             values = self.critic.forward(obs)
             assert values.shape == q_values.shape
 
             if self.gae_lambda is None:
                 # TODO: if using a baseline, but not GAE, what are the advantages?
-                advantages = q_values - values
+                advantages = q_values - ptu.to_numpy(values)
             else:
                 # TODO: implement GAE
                 batch_size = obs.shape[0]
