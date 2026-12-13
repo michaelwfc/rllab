@@ -1094,6 +1094,7 @@ This is called **high variance**.
 
 ### 4.2 Baselines
 
+#### A. Constant baseline	\(b\)
 The first variance-reduction technique introduced is the baseline.
 
 Instead of multiplying the policy gradient by the raw return:
@@ -1151,122 +1152,6 @@ The instructor also points out that average reward is not necessarily the optima
 
 
 ----
-**What if \(b\) is a function rather than a constant?**
-This is an important distinction in reinforcement learning.
-
-There are actually two common types of baselines:
-Baseline	Definition	Can it move outside the integral?
-Constant baseline	\(b\)	Yes
-State-dependent baseline	\(b(s_t)\)	Not generally
-
-For example, Actor-Critic methods often use a state-dependent baseline:
-\[
-b(s_t)=V^\pi(s_t)
-\]
-
-Here, \(V^\pi(s_t)\) is the state-value function:
-\[
-V^\pi(s_t)=
-\mathbb E_\pi[G_t\mid s_t]
-\]
-
-It depends on the current state, so it cannot simply be moved outside an integral over all trajectories.
-
-However, we can still prove that it does not introduce bias, using a conditional expectation:
-\[
-\begin{aligned}
-&\mathbb E_{s_t,a_t}
-\left[
-\nabla_\theta\log\pi_\theta(a_t\mid s_t)b(s_t)
-\right]\\
-&=
-\mathbb E_{s_t}
-\left[
-b(s_t)
-\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}
-[
-\nabla_\theta\log\pi_\theta(a_t\mid s_t)
-\mid s_t
-]
-\right]\\
-&=0
-\end{aligned}
-\]
-
-**Why is the inner expectation zero?**
-
-\[
-\begin{aligned}
-&\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}
-[\nabla_\theta\log\pi_\theta(a_t\mid s_t)\mid s_t]
-\end{aligned}
-\]
-
-Given that we are currently in state \(s_t\), sample an action \(a_t\) according to the policy, calculate the gradient of its log probability, and take the expectation over all possible actions.
-
-There are three important pieces:
-Expression	Meaning
-- \(s_t\)	: The current state, assumed fixed when calculating this expectation
-- \(a_t\sim\pi_\theta(\cdot\mid s_t)\): Sample an action from the policy distribution conditioned on this state
-- \(\nabla_\theta\log\pi_\theta(a_t\mid s_t)\): 	Calculate how the log probability of that action changes with policy parameters
-
-The expectation averages this gradient over all possible actions, weighted by their probabilities.
-
-
-For any fixed state \(s_t\):
-\[
-\begin{aligned}
-&\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}
-[\nabla_\theta\log\pi_\theta(a_t\mid s_t)]\\
-&=
-\int \pi_\theta(a_t\mid s_t)
-\nabla_\theta\log\pi_\theta(a_t\mid s_t)\,da_t\\
-&=\int\nabla_\theta\pi_\theta(a_t\mid s_t)\,da_t\\
-&=\nabla_\theta\int\pi_\theta(a_t\mid s_t)\,da_t\\
-&=\nabla_\theta 1\\
-&=0
-\end{aligned}
-\]
-
-
-**Why does the integral equal 1?**
-
-Because, for a fixed state, the policy defines a probability distribution over all possible actions:
-\[
-\int\pi_\theta(a_t\mid s_t)\,da_t=1
-\]
-
-This is true regardless of the value of \(\theta\).
-(For discrete action spaces, replace the integral with a summation.)
-
-
-the outer expectation over states is different.
-\[
-\mathbb E_{s_t}
-\left[
-\underbrace{
-\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}
-[
-\nabla_\theta\log\pi_\theta(a_t\mid s_t)
-\mid s_t
-]}_{=0}
-\right]=0
-\]
-
-The inner expectation is zero for every fixed state, so averaging it over states also gives zero.
-
-This is the mathematical foundation that allows **Actor-Critic methods to use a learned value function as a baseline.**
-
-**One important intuition to remember:**
-
-The policy is a probability distribution whose probabilities always sum (or integrate) to 1.
-
-Increasing the probability of some actions must be balanced by decreasing the probability of others. Consequently, the average score-function gradient over actions sampled from the policy is zero.
-
-This is the mathematical reason a state-dependent baseline can reduce variance without introducing bias into the policy gradient.
-
-
-----
 
 **One subtle implementation detail: batch-average baseline**
 Your lecture defines:
@@ -1311,7 +1196,10 @@ These three statements are closely connected, but they describe three different 
 
 Let's derive each from first principles.
 
-#### Why is subtracting a baseline unbiased?
+---
+
+
+##### Why is subtracting a baseline unbiased?
 
 **Step 1: Start with the REINFORCE gradient**
 
@@ -1373,7 +1261,9 @@ Same expectation
 
 Individual gradient samples change, but their expected value remains the same.
 
-#### Why can subtracting a baseline reduce variance?
+---
+
+##### Why can subtracting a baseline reduce variance?
 
 This is the more interesting part.
 
@@ -1499,7 +1389,7 @@ For a vector-valued gradient, minimizing the sum of component variances gives:
 
 This is the corresponding optimal scalar baseline under the total squared-error objective.
 
-#### Why is average reward not optimal, but still pretty good?**
+##### Why is average reward not optimal, but still pretty good?**
 
 The lecture uses:
 
@@ -1547,7 +1437,126 @@ The optimal baseline requires estimating the relationship between the return and
 
 A simple average is often a good engineering trade-off.
 
-#### Connection to Actor-Critic: A better baseline
+----
+
+#### B. State-dependent baseline	\(b(s_t)\)
+
+**What if \(b\) is a function rather than a constant?**
+This is an important distinction in reinforcement learning.
+
+There are actually two common types of baselines:
+Baseline	Definition	Can it move outside the integral?
+- Constant baseline	\(b\)	 -> Yes
+- State-dependent baseline	\(b(s_t)\)	-> Not generally
+
+For example, Actor-Critic methods often use a state-dependent baseline:
+\[
+b(s_t)=V^\pi(s_t)
+\]
+
+Here, \(V^\pi(s_t)\) is the state-value function:
+\[
+V^\pi(s_t)=
+\mathbb E_\pi[G_t\mid s_t]
+\]
+
+It depends on the current state, so it cannot simply be moved outside an integral over all trajectories.
+
+However, we can still prove that it does not introduce bias, using a conditional expectation:
+\[
+\begin{aligned}
+&\mathbb E_{s_t,a_t}
+\left[
+\nabla_\theta\log\pi_\theta(a_t\mid s_t)b(s_t)
+\right]\\
+&=
+\mathbb E_{s_t}
+\left[
+b(s_t)
+\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}
+[
+\nabla_\theta\log\pi_\theta(a_t\mid s_t)
+\mid s_t
+]
+\right]\\
+&=0
+\end{aligned}
+\]
+
+**Why is the inner expectation zero?**
+
+\[
+\begin{aligned}
+&\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}
+[\nabla_\theta\log\pi_\theta(a_t\mid s_t)\mid s_t]
+\end{aligned}
+\]
+
+Given that we are currently in state \(s_t\), sample an action \(a_t\) according to the policy, calculate the gradient of its log probability, and take the expectation over all possible actions.
+
+There are three important pieces:
+Expression	Meaning
+- \(s_t\)	: The current state, assumed fixed when calculating this expectation
+- \(a_t\sim\pi_\theta(\cdot\mid s_t)\): Sample an action from the policy distribution conditioned on this state
+- \(\nabla_\theta\log\pi_\theta(a_t\mid s_t)\): 	Calculate how the log probability of that action changes with policy parameters
+
+The expectation averages this gradient over all possible actions, weighted by their probabilities.
+
+
+For any fixed state \(s_t\):
+\[
+\begin{aligned}
+&\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}
+[\nabla_\theta\log\pi_\theta(a_t\mid s_t)]\\
+&=
+\int \pi_\theta(a_t\mid s_t)
+\nabla_\theta\log\pi_\theta(a_t\mid s_t)\,da_t\\
+&=\int\nabla_\theta\pi_\theta(a_t\mid s_t)\,da_t\\
+&=\nabla_\theta\int\pi_\theta(a_t\mid s_t)\,da_t\\
+&=\nabla_\theta 1\\
+&=0
+\end{aligned}
+\]
+
+
+**Why does the integral equal 1?**
+
+Because, for a fixed state, the policy defines a probability distribution over all possible actions:
+\[
+\int\pi_\theta(a_t\mid s_t)\,da_t=1
+\]
+
+This is true regardless of the value of \(\theta\).
+(For discrete action spaces, replace the integral with a summation.)
+
+
+the outer expectation over states is different.
+\[
+\mathbb E_{s_t}
+\left[
+\underbrace{
+\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}
+[
+\nabla_\theta\log\pi_\theta(a_t\mid s_t)
+\mid s_t
+]}_{=0}
+\right]=0
+\]
+
+The inner expectation is zero for every fixed state, so averaging it over states also gives zero.
+
+This is the mathematical foundation that allows **Actor-Critic methods to use a learned value function as a baseline.**
+
+**One important intuition to remember:**
+
+The policy is a probability distribution whose probabilities always sum (or integrate) to 1.
+
+Increasing the probability of some actions must be balanced by decreasing the probability of others. Consequently, the average score-function gradient over actions sampled from the policy is zero.
+
+This is the mathematical reason a state-dependent baseline can reduce variance without introducing bias into the policy gradient.
+
+----
+##### Connection to Actor-Critic: A better baseline
 
 There is another important development.
 
@@ -1636,6 +1645,10 @@ It takes action A and obtains a return of 120. It takes action B and obtains a r
 3. If both actions have the same positive score-function gradient, what directions will their policy updates take?
 
 Understanding these questions will make the transition from REINFORCE to Actor-Critic much more intuitive.
+
+
+
+-----
 
 
 ### 4.3 Causality and Reward-to-Go

@@ -6,6 +6,7 @@ This repository is for reinforment learning and implementation
 # CS 285: Deep Reinforcement Learning, Spring 2026
 
 - [CS 285: Deep Reinforcement Learning](http://rail.eecs.berkeley.edu/deeprlcourse/)
+- [CS 285: Deep Reinforcement Learning, Spring 2026](https://rail.eecs.berkeley.edu/deeprlcourse-sp26/)
 - [CS 285: Deep Reinforcement Learning, Spring 2026| Bilibili](https://www.bilibili.com/video/BV16S896YEpK/?spm_id_from=333.337.search-card.all.click&vd_source=b3d4057adb36b9b243dc8d7a6fc41295)
 - [CS 285: Deep Reinforcement Learning, Spring 2026| Youtube](https://www.youtube.com/watch?v=DD8APgTEix4&list=PLKq1TCpsv3Y4)
 

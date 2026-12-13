@@ -86,6 +86,8 @@ estimate of expected reward if we take action \(a_t^{(i)}\) and \(s_t^{(i)}\)
 
 
 **Can we get a better estimate?**
+
+
 **True epected reward-to-go**
 the expectation generally involves **both the policy distribution and the environment's transition distribution**, as well as **the reward distribution** if rewards are stochastic.
 
@@ -96,9 +98,7 @@ The REINFORCE policy-gradient estimator become:
 \[ \nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{H} \nabla_\theta\log\pi_\theta(a_t^{(i)}|s_t^{(i)}) Q(s_t^{(i)},a_t^{(i)}) \]
 
 
-
-
-### Why is the expected reward-to-go better than the sampled reward-to-go?
+**Why is the expected reward-to-go better than the sampled reward-to-go?**
 
 **The problem with reward-to-go**
 
@@ -636,7 +636,7 @@ That is why bootstrapping makes value-function learning possible without waiting
 
 ----
 
-### Semi-gradient TD update
+### Implementation detail: Semi-gradient TD update
 
 It is a form of bootstrapping, but there is an important implementation detail.
 
@@ -1442,7 +1442,6 @@ The game outcome becomes the reward, and the board position becomes the state.
 
 This demonstrates that value-function learning is useful even when rewards are sparse and only become available at the end of a game.
 
-lec-6[1].pdf
 
 # Part 3. A Basic Actor-Critic Algorithm
 
@@ -1473,6 +1472,8 @@ They are trained together, but their losses are different.
 
 ## 12. Deriving the basic Actor-Critic algorithm
 
+
+### **One-step Temporal-Difference (TD) error**
 Start with the Bellman equation:
 
 \[ Q^\pi(s_t,a_t) = r(s_t,a_t)+ \gamma\mathbb E[V^\pi(s_{t+1})] \]
@@ -1488,6 +1489,38 @@ Now subtract the current state value:
 This is the **one-step TD advantage estimate**.
 
 It is also called the **one-step TD error** in this context.
+
+
+
+The difference between the target and the current estimate is called the TD error.
+
+\[ \boxed{ \delta_{t+l} = r_{t+l} +\gamma\hat V_\phi(s_{t+l+1}) -\hat V_\phi(s_{t+l}) } \]
+
+\(\delta_{t+l}\) is the **one-step Temporal-Difference (TD) error at time step&#x20;**\(t+l\).
+
+It measures the difference between:
+
+- The actual reward received plus the critic's estimated value of the next state.
+- The critic's estimated value of the current state.
+
+
+Let's break it down.
+
+**1. Understand each term**
+
+| Term                           | Meaning                                       |
+| ------------------------------ | --------------------------------------------- |
+| \(r_{t+l}\)                 | Reward received at time \(t+l\)             |
+| \(\hat V_\phi(s_{t+l})\)   | Critic's estimated value of the current state |
+| \(\hat V_\phi(s_{t+l+1})\) | Critic's estimated value of the next state    |
+| \(\gamma\)                   | Discount factor                               |
+
+The TD error tells us whether the observed outcome was better or worse than the critic expected.
+
+- \(\delta_{t+l}>0\): Better than expected.
+- \(\delta_{t+l}<0\): Worse than expected.
+- \(\delta_{t+l}=0\): Exactly as expected.
+
 
 Let's understand the intuition.
 
@@ -1519,6 +1552,11 @@ So the same TD error has two roles:
 - **Actor**: estimates whether the sampled action performed better or worse than expected, and uses that information to improve the policy.
 
 
+
+
+
+
+
 GAE extends this idea by combining multiple future TD errors:
 \[
 \hat A_t^{GAE}
@@ -1526,7 +1564,6 @@ GAE extends this idea by combining multiple future TD errors:
 \delta_t+\gamma\lambda\delta_{t+1}
 +(\gamma\lambda)^2\delta_{t+2}+\cdots
 \]
-
 
 ## 13. Batch Actor-Critic
 
@@ -2174,7 +2211,7 @@ The answer is GAE.
 
 
 
-## 16. Understanding n-step returns
+## 16. Understanding **n-step returns/Advantage**
 
 Before GAE, we need to understand n-step returns.
 
@@ -2218,11 +2255,13 @@ The lecture suggests that choosing \(n>1\) often works better than using only on
 
 ## 17. Generalized Advantage Estimation (GAE)
 
+### 17.1 GAE Defenition: a weighted average of n-step advantages
+
 This is one of the most important concepts in Lecture 6.
 
 Instead of choosing one particular \(n\), why not combine all possible n-step estimates?
 
-The lecture defines:
+The lecture defines GAE as a weighted average of n-step advantages:
 
 \[ \boxed{ \hat A_{GAE}(s_t,a_t) = \sum_{n=1}^{\infty}w_n\hat A_n(s_t,a_t) } \]
 
@@ -2234,7 +2273,7 @@ The weights decay exponentially.
 
 This means shorter-horizon estimates receive more weight when \(\lambda\) is small.
 
-### 17.1 What is lambda?
+
 
 \[ 0\leq\lambda\leq1 \]
 
@@ -2246,7 +2285,27 @@ It controls how quickly the contribution of longer-horizon estimates decreases.
 
 This gives us a controllable bias-variance trade-off.
 
-### 17.2 Deriving the GAE formula
+
+Specially, The weights decay exponentially:
+\[
+w_n=(1-\lambda)\lambda^{n-1}
+\]
+
+For now, assume an infinite horizon and \(0\leq\lambda<1\).
+
+**Why this particular weight?**
+
+It is a normalized geometric distribution:
+\[
+\sum_{n=1}^{\infty}w_n
+=\
+(1-\lambda)\sum_{n=1}^{\infty}\lambda^{n-1}
+=1
+\]
+
+So GAE can be interpreted as **an exponentially weighted average of different n-step estimates.**
+
+### 17.2 n-step advantage is the sum of discounted TD errors.
 
 Define the TD residual:
 
@@ -2269,6 +2328,127 @@ Similarly:
 In general:
 
 \[ \hat A_n = \sum_{l=0}^{n-1}\gamma^l\delta_{t+l} \]
+
+
+Let's derive each equation from first principles. The key is to understand the relationship between **bootstrapping and telescoping sums**.
+
+#### 1. Why is&#x20;**\(\hat A_2=\delta_t+\gamma\delta_{t+1}\)?**
+
+First, recall the definitions.
+
+The two-step advantage is:
+
+\[ \hat A_2 = r_t+\gamma r_{t+1} +\gamma^2 V(s_{t+2})-V(s_t) \]
+
+The TD residual at time \(t\) is:
+
+\[ \delta_t = r_t+\gamma V(s_{t+1})-V(s_t) \]
+
+At the next time step:
+
+\[ \delta_{t+1} = r_{t+1}+\gamma V(s_{t+2})-V(s_{t+1}) \]
+
+Our goal is to express \(\hat A_2\) using these two TD residuals.
+
+**Step 1: Write down the right-hand side.**
+
+\[ \delta_t+\gamma\delta_{t+1} \]
+
+Substitute the definitions:
+
+\[ \begin{aligned} =&\left[r_t+\gamma V(s_{t+1})-V(s_t)\right]\\ &+\gamma\left[r_{t+1}+\gamma V(s_{t+2})-V(s_{t+1})\right] \end{aligned} \]
+
+**Step 2: Expand the second term.**
+
+\[ \begin{aligned} =&r_t+\gamma V(s_{t+1})-V(s_t)\\ &+\gamma r_{t+1} +\gamma^2 V(s_{t+2}) -\gamma V(s_{t+1}) \end{aligned} \]
+
+**Step 3: Cancel the intermediate value estimates.**
+
+Notice:
+
+\[ +\gamma V(s_{t+1}) -\gamma V(s_{t+1})=0 \]
+
+What remains is:
+
+\[ =r_t+\gamma r_{t+1} +\gamma^2 V(s_{t+2})-V(s_t) \]
+
+This is exactly the definition of the two-step advantage!
+
+Therefore:
+
+\[ \boxed{\hat A_2=\delta_t+\gamma\delta_{t+1}} \]
+
+Key insight
+
+The intermediate value estimates cancel each other. This is called a **telescoping sum**.
+
+The only value estimates remaining are:
+
+- The initial value estimate, \(-V(s_t)\).
+- The final bootstrap estimate, \(+\gamma^2 V(s_{t+2})\).
+
+This cancellation is the mathematical foundation of GAE.
+
+#### 2. Why does the general n-step formula work?
+
+We can extend exactly the same reasoning.
+
+Recall the n-step advantage:
+
+\[ \hat A_n = \sum_{k=0}^{n-1}\gamma^k r_{t+k} +\gamma^n V(s_{t+n})-V(s_t) \]
+
+The TD residual at each time step is:
+
+\[ \delta_{t+l} = r_{t+l} +\gamma V(s_{t+l+1}) -V(s_{t+l}) \]
+
+Now consider:
+
+\[ \sum_{l=0}^{n-1}\gamma^l\delta_{t+l} \]
+
+Substitute the TD residual:
+
+\[ = \sum_{l=0}^{n-1}\gamma^l \left[ r_{t+l} +\gamma V(s_{t+l+1}) -V(s_{t+l}) \right] \]
+
+Let's separate the three components.
+
+\[ \begin{aligned} =&\underbrace{\sum_{l=0}^{n-1}\gamma^l r_{t+l}}_{\text{Actual rewards}}\\ &+\underbrace{\sum_{l=0}^{n-1}\gamma^{l+1}V(s_{t+l+1})}_{\text{Positive value terms}}\\ &-\underbrace{\sum_{l=0}^{n-1}\gamma^l V(s_{t+l})}_{\text{Negative value terms}} \end{aligned} \]
+
+Now expand the value terms.
+
+Positive:
+
+\[ \begin{aligned} &\gamma V(s_{t+1})\\ &+\gamma^2 V(s_{t+2})\\ &+\gamma^3 V(s_{t+3})\\ &+\cdots\\ &+\gamma^n V(s_{t+n}) \end{aligned} \]
+
+Negative:
+
+\[ \begin{aligned} &-V(s_t)\\ &-\gamma V(s_{t+1})\\ &-\gamma^2 V(s_{t+2})\\ &-\cdots\\ &-\gamma^{n-1}V(s_{t+n-1}) \end{aligned} \]
+
+All intermediate terms cancel!
+
+**Telescoping cancellation**
+
+\[ \begin{aligned} +\gamma V(s_{t+1}) &-\gamma V(s_{t+1})=0\\ +\gamma^2 V(s_{t+2}) &-\gamma^2 V(s_{t+2})=0\\ &\vdots\\ +\gamma^{n-1}V(s_{t+n-1}) &-\gamma^{n-1}V(s_{t+n-1})=0\end{aligned} \]
+
+**Only two terms survive:**
+
+\[ \gamma^n V(s_{t+n})-V(s_t) \]
+
+Therefore:
+
+\[ \boxed{ \hat A_n = \sum_{l=0}^{n-1}\gamma^l\delta_{t+l} } \]
+
+This is not an approximation or a new assumption. It is an algebraic identity, provided all TD residuals use the same value function and consistent discounting.
+
+**The deeper intuition:**
+
+Each TD residual measures a one-step prediction error. Adding consecutive TD errors accumulates those prediction errors, while intermediate predictions cancel.
+
+Consequently, an n-step advantage is the accumulated discounted TD prediction error over n steps.
+
+
+---
+
+### 17.3 GAE is a discounted sum of TD residuals
 
 Now take the exponentially weighted combination of n-step estimates.
 
@@ -2316,50 +2496,6 @@ The parameter \(\lambda\) controls the bias-variance trade-off:
 
 - When \(\lambda\) is large, we incorporate more future experience. This reduces dependence on the critic but increases variance.
 
-----
-
-#### **\(\delta_{t+l}\): one-step Temporal-Difference (TD) error** 
-
-The difference between the target and the current estimate is called the TD error.
-
-\[ \boxed{ \delta_{t+l} = r_{t+l} +\gamma\hat V_\phi(s_{t+l+1}) -\hat V_\phi(s_{t+l}) } \]
-
-\(\delta_{t+l}\) is the **one-step Temporal-Difference (TD) error at time step&#x20;**\(t+l\).
-
-It measures the difference between:
-
-- The actual reward received plus the critic's estimated value of the next state.
-- The critic's estimated value of the current state.
-
-
-Let's break it down.
-
-**1. Understand each term**
-
-| Term                           | Meaning                                       |
-| ------------------------------ | --------------------------------------------- |
-| \(r_{t+l}\)                 | Reward received at time \(t+l\)             |
-| \(\hat V_\phi(s_{t+l})\)   | Critic's estimated value of the current state |
-| \(\hat V_\phi(s_{t+l+1})\) | Critic's estimated value of the next state    |
-| \(\gamma\)                   | Discount factor                               |
-
-The TD error tells us whether the observed outcome was better or worse than the critic expected.
-
-- \(\delta_{t+l}>0\): Better than expected.
-- \(\delta_{t+l}<0\): Worse than expected.
-- \(\delta_{t+l}=0\): Exactly as expected.
-
-**2. Why does GAE sum multiple TD errors?**
-
-Recall:
-
-\[ \hat A_t^{GAE} = \sum_{l=0}^{\infty} (\gamma\lambda)^l\delta_{t+l} \]
-
-Expanding the first few terms:
-
-\[ \begin{aligned} \hat A_t^{GAE} ={}&\delta_t\\ &+\gamma\lambda\delta_{t+1}\\ &+(\gamma\lambda)^2\delta_{t+2}\\ &+(\gamma\lambda)^3\delta_{t+3}\\ &+\cdots \end{aligned} \]
-
-Notice that each \(\delta\) is a TD error at a different time step.
 
 **Illustrative trajectory**
 
@@ -2371,23 +2507,237 @@ The intuition is that an action's consequences may not be fully visible immediat
 
 For example, an action at time \(t\) might lead to a better state at \(t+2\). Looking only at \(\delta_t\) might miss some of that information. GAE incorporates subsequent TD errors to capture more of the trajectory's outcome.
 
-**3. Numerical example**
 
-Suppose:
 
-\[ \gamma=0.9,\quad \lambda=0.8 \]
 
-And the observed TD errors are:
+#### **1. Why does GAE sum multiple TD errors?**
 
-\[ \delta_t=2,\quad \delta_{t+1}=1,\quad \delta_{t+2}=-1 \]
 
-Then:
+Now we reach the most interesting part.
 
-\[ \begin{aligned} \hat A_t^{GAE} &=2+(0.9\times0.8)(1)\\ &\quad +(0.9\times0.8)^2(-1)\\ &=2+0.72-0.5184\\ &=\boxed{2.2016} \end{aligned} \]
+The lecture defines GAE as a weighted average of n-step advantages:
 
-The initial TD error is positive, and the later errors modify that initial estimate.
+\[ \hat A_{GAE} = \sum_{n=1}^{\infty}w_n\hat A_n \]
 
-**4. Connect this to what you learned earlier**
+The weights decay exponentially:
+
+\[ w_n=(1-\lambda)\lambda^{n-1} \]
+
+For now, assume an infinite horizon and \(0\leq\lambda<1\).
+
+Why this particular weight?
+
+It is a normalized geometric distribution:
+
+\[ \sum_{n=1}^{\infty}w_n = (1-\lambda)\sum_{n=1}^{\infty}\lambda^{n-1} =1 \]
+
+So GAE can be interpreted as an exponentially weighted average of different n-step estimates.
+
+**Step 1: Substitute the n-step TD residual representation**
+
+We already proved:
+
+\[ \hat A_n = \sum_{l=0}^{n-1}\gamma^l\delta_{t+l} \]
+
+Therefore:
+
+\[ \hat A_{GAE} = \sum_{n=1}^{\infty} (1-\lambda)\lambda^{n-1} \left( \sum_{l=0}^{n-1}\gamma^l\delta_{t+l} \right) \]
+
+This is a double summation.
+
+There are two indices:
+
+- \(n\): the horizon length of an n-step estimate.
+- \(l\): the position of a TD residual within that estimate.
+
+**Step 2: Change the order of summation**
+
+Let's look at how frequently each TD residual appears.
+
+For clarity, expand the first few n-step advantages:
+
+\[ \begin{aligned} \hat A_1 &= \delta_t\\ \hat A_2 &= \delta_t+\gamma\delta_{t+1}\\ \hat A_3 &= \delta_t+\gamma\delta_{t+1} +\gamma^2\delta_{t+2}\\ \hat A_4 &= \delta_t+\gamma\delta_{t+1} +\gamma^2\delta_{t+2}+\gamma^3\delta_{t+3} \end{aligned} \]
+
+The weighted combination is:
+
+\[ \begin{aligned} \hat A_{GAE} =&(1-\lambda)\hat A_1\\ &+(1-\lambda)\lambda\hat A_2\\ &+(1-\lambda)\lambda^2\hat A_3\\ &+(1-\lambda)\lambda^3\hat A_4+\cdots \end{aligned} \]
+
+Collect the coefficients of each TD residual.
+
+**For&#x20;**\(\delta_t\)**:**
+
+It appears in every n-step estimate:
+
+\[ (1-\lambda)(1+\lambda+\lambda^2+\cdots)=1 \]
+
+**For&#x20;**\(\delta_{t+1}\)**:**
+
+It appears in all estimates with \(n\geq2\):
+
+\[ \begin{aligned} &\gamma(1-\lambda)(\lambda+\lambda^2+\lambda^3+\cdots)\\ =&\gamma(1-\lambda)\frac{\lambda}{1-\lambda}\\ =&\gamma\lambda \end{aligned} \]
+
+**For&#x20;**\(\delta_{t+2}\)**:**
+
+It appears in all estimates with \(n\geq3\):
+
+\[ \begin{aligned} &\gamma^2(1-\lambda)(\lambda^2+\lambda^3+\cdots)\\ =&\gamma^2(1-\lambda)\frac{\lambda^2}{1-\lambda}\\ =&\gamma^2\lambda^2 \end{aligned} \]
+
+The pattern becomes clear.
+
+| TD residual         | Coefficient in GAE      |
+| ------------------- | ----------------------- |
+| \(\delta_t\)      | \(1\)                 |
+| \(\delta_{t+1}\) | \(\gamma\lambda\)     |
+| \(\delta_{t+2}\) | \((\gamma\lambda)^2\) |
+| \(\delta_{t+3}\) | \((\gamma\lambda)^3\) |
+| \(\delta_{t+l}\) | \((\gamma\lambda)^l\) |
+
+Thus:
+
+\[ \boxed{ \hat A_{GAE} = \sum_{l=0}^{\infty} (\gamma\lambda)^l\delta_{t+l} } \]
+
+That's the derivation!
+
+
+
+Important
+
+&#x20;The \(\lambda\) factor appears because a future TD residual participates only in longer n-step estimates. The geometric weighting of those estimates produces the geometric weighting of the TD residuals.
+
+
+
+#### **2. A concrete numerical example**
+
+Let's make the relationship tangible.
+
+Assume:
+
+\[ \gamma=0.9,\qquad \lambda=0.8 \]
+
+And suppose we observe these TD residuals:
+
+\[ \delta_t=1,\quad \delta_{t+1}=2,\quad \delta_{t+2}=-1 \]
+
+For simplicity, assume subsequent residuals are zero.
+
+The GAE estimate is:
+
+\[ \begin{aligned} \hat A_{GAE} &=\delta_t+\gamma\lambda\delta_{t+1} +(\gamma\lambda)^2\delta_{t+2}\\ &=1+(0.72)(2)+(0.72)^2(-1)\\ &=1+1.44-0.5184\\ &=\boxed{1.9216} \end{aligned} \]
+
+Notice something interesting:
+
+- The positive TD error at \(t+1\) increases the advantage at \(t\).
+- The negative TD error at \(t+2\) reduces it.
+- Their influence decreases with temporal distance.
+
+This is the intuition behind GAE: **a later surprise can influence how we evaluate an earlier action, but its influence decays over time.**
+
+#### **3. How this translates into code**
+
+You don't need to explicitly calculate every possible n-step return and combine them. The GAE expression has a very efficient recursive implementation.
+
+Starting from:
+
+\[ \hat A_t=\delta_t+\gamma\lambda\hat A_{t+1} \]
+
+This follows directly from separating the first term of the infinite sum:
+
+\[ \begin{aligned} \hat A_t &=\delta_t+\gamma\lambda\delta_{t+1} +(\gamma\lambda)^2\delta_{t+2}+\cdots\\ &=\delta_t+\gamma\lambda \left[ \delta_{t+1}+\gamma\lambda\delta_{t+2}+\cdots \right]\\ &=\delta_t+\gamma\lambda\hat A_{t+1} \end{aligned} \]
+
+In a finite trajectory, we calculate it backwards.
+
+```python
+def calculate_gae(rewards, values, gamma, lam):
+    """
+    rewards: [T]
+    values:  [T + 1], including bootstrap value
+    """
+    T = len(rewards)
+    advantages = np.zeros(T)
+    last_gae = 0.0
+
+    for t in reversed(range(T)):
+        delta = (
+            rewards[t]
+            + gamma * values[t + 1]
+            - values[t]
+        )
+
+        last_gae = delta + gamma * lam * last_gae
+        advantages[t] = last_gae
+
+    return advantages
+
+```
+
+The important line is:
+
+```
+last_gae = delta + gamma * lam * last_gae
+```
+
+It implements the recursive GAE equation.
+
+For a rollout that ends because of a time-limit truncation, `values[T]` should generally be the value estimate of the final next observation. For a true terminal state, the bootstrap contribution should be zero. In either case, the GAE recursion must not leak across episode boundaries.
+
+#### **4. One important mathematical qualification**
+
+There are two subtle points worth keeping straight.
+
+**First: GAE's infinite sum is not literally an infinite rollout in practical implementations.**
+
+We usually have a finite trajectory or rollout of length \(T\). We calculate:
+
+\[ \hat A_t^{GAE} = \sum_{l=0}^{T-t-1} (\gamma\lambda)^l\delta_{t+l} \]
+
+with an appropriate terminal or bootstrap boundary.
+
+**Second:&#x20;**\(\lambda=1\)**&#x20;does not automatically mean an unbiased Monte Carlo advantage in every setting.**
+
+For a complete episode with zero terminal bootstrap:
+
+\[ \begin{aligned} \hat A_t^{GAE(\lambda=1)} &=\sum_{l=0}^{T-t-1}\gamma^l\delta_{t+l}\\ &=G_t-V(s_t) \end{aligned} \]
+
+This is the Monte Carlo return minus the value baseline. But if the rollout is cut off before the episode terminates, the final bootstrap value remains, so it is not exactly a complete Monte Carlo return.
+
+#### **5. The complete conceptual picture**
+
+**How TD, n-step returns, and GAE connect**
+
+**One-step TD residual**
+
+\[ \delta_t=r_t+\gamma V(s_{t+1})-V(s_t) \]
+
+One-step prediction error.
+
+Accumulate consecutive discounted TD errors
+
+**n-step advantage**
+
+\[ \hat A_n=\sum_{l=0}^{n-1}\gamma^l\delta_{t+l} \]
+
+A fixed horizon of TD errors.
+
+Exponentially weight different horizons
+
+**GAE**
+
+\[ \hat A_t^{GAE}=\sum_{l=0}^{T-t-1}(\gamma\lambda)^l\delta_{t+l} \]
+
+A weighted combination of multi-step TD information.
+
+The most important distinction to remember:
+
+| Concept       | What does it control?                                    |
+| ------------- | -------------------------------------------------------- |
+| \(\gamma\)  | How strongly future rewards and TD errors are discounted |
+| \(n\)       | How far we look before bootstrapping                     |
+| \(\lambda\) | How we combine different n-step horizons                 |
+
+**GAE is not a different kind of TD error. It is a particular way of combining TD errors across time.**
+
+---
+#### **6. Connect this to what you learned earlier**
 
 Remember the basic Actor-Critic advantage estimator:
 
