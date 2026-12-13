@@ -7,7 +7,7 @@ import cv2
 from infrastructure import pytorch_util as ptu
 from typing import Dict, Tuple, List
 import torch
-
+from infrastructure.gym_utils import is_lunar_lander,classify_lunar_lander_episode
 ############################################
 ############################################
 
@@ -35,6 +35,16 @@ def sample_trajectory(
     ob = env.reset()
     obs, acs, rewards, next_obs, terminals, image_obs = [], [], [], [], [], []
     steps = 0
+    
+    is_lunar_env = is_lunar_lander(env)
+    # counts for luna landing
+    episode_count = {
+        "success": 0,
+        "crash": 0,
+        "time_limit": 0,
+        "other_failure": 0,
+    }
+        
     while True:
         # render an image
         if render:
@@ -111,6 +121,16 @@ def sample_trajectory(
         ob = next_ob  # jump to next timestep
         # end the rollout if the rollout ended
         if rollout_done:
+            # for lunarlanding , we want to know the sucess landing rate
+            if is_lunar_env:
+              if done:
+                outcome = classify_lunar_lander_episode(env, info)
+              else:
+                # Our own rollout limit was reached.
+                outcome = "time_limit"
+                
+              episode_count[outcome] += 1
+               
             break
 
 
@@ -121,7 +141,10 @@ def sample_trajectory(
         "action": np.array(acs, dtype=np.float32),
         "next_observation": np.array(next_obs, dtype=np.float32),
         "terminal": np.array(terminals, dtype=np.float32),
+        "episode_count":episode_count
     }
+
+
 
 def prepare_env_action(env: gym.Env, action: torch.Tensor):
     if isinstance(env.action_space, gym.spaces.Box):
@@ -226,6 +249,10 @@ def compute_metrics(trajs, eval_trajs):
     logs["Train_MaxReturn"] = np.max(train_returns)
     logs["Train_MinReturn"] = np.min(train_returns)
     logs["Train_AverageEpLen"] = np.mean(train_ep_lens)
+    
+    
+
+      
 
     return logs
 

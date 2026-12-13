@@ -12,9 +12,26 @@ from agents.pg_agent import PGAgent
 from infrastructure import utils
 from infrastructure import pytorch_util as ptu
 from infrastructure.log_utils import setup_wandb, Logger, dump_log
+from infrastructure.gym_utils import is_lunar_lander, add_lunar_lander_metrics
 
 MAX_NVIDEO = 2
 
+def explore_env(env):
+  obs = env.reset()
+
+  print("Observation shape:", obs.shape)
+  print("Observation space:", env.observation_space)
+  print("Action space:", env.action_space)
+  print("Initial observation:", obs)
+
+  action = env.action_space.sample()
+  next_obs, reward, done, info = env.step(action)
+
+  print("Action:", action)
+  print("Next observation shape:", next_obs.shape)
+  print("Reward:", reward)
+  print("Done:", done)
+  
 
 def run_training_loop(logger, args):
     # set random seeds
@@ -24,8 +41,11 @@ def run_training_loop(logger, args):
 
     # make the gym environment
     env = gym.make(args.env_name, render_mode=None)
+    
+    explore_env(env)
+    
+    
     discrete = isinstance(env.action_space, gym.spaces.Discrete)
-
     max_ep_len = args.ep_len or env.spec.max_episode_steps
     
     # CartPole has:
@@ -39,6 +59,8 @@ def run_training_loop(logger, args):
         fps = 1 / env.dt
     else:
         fps = env.env.metadata["render_fps"]
+        
+    
 
     # initialize agent
     agent = PGAgent(
@@ -80,7 +102,8 @@ def run_training_loop(logger, args):
         obs = trajs_dict["observation"]
         actions = trajs_dict["action"]
         rewards = trajs_dict["reward"]
-        train_info: dict = agent.update(obs=obs,actions=actions,rewards=rewards,terminals= None)
+        terminals = trajs_dict["terminal"]
+        train_info: dict = agent.update(obs=obs,actions=actions,rewards=rewards,terminals= terminals)
 
         if itr % args.scalar_log_freq == 0:
             # save eval metrics
@@ -106,6 +129,8 @@ def run_training_loop(logger, args):
                     "Train_AverageReturn"
                 ]
 
+            if is_lunar_lander(env):
+               add_lunar_lander_metrics(trajs, eval_trajs,logs)
             # perform the logging
             for key, value in logs.items():
                 print("{} : {}".format(key, value))

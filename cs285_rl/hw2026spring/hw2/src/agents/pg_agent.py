@@ -84,6 +84,7 @@ class PGAgent(nn.Module):
         actions = np.concatenate(actions,axis=0)
         rewards = np.concatenate(rewards,axis=0)
         q_values = np.concatenate(q_values,axis=0)
+        terminals = np.concatenate(terminals, axis=0)
         # 3. What does batch_size mean here?
         # \(N\): number of collected episodes.
         # \(T_i\): length of episode \(i\).
@@ -214,24 +215,34 @@ class PGAgent(nn.Module):
             # TODO: run the critic and use it as a baseline
             obs = ptu.from_numpy(obs)
             values = self.critic.forward(obs)
+            values =ptu.to_numpy(values)
             assert values.shape == q_values.shape
 
             if self.gae_lambda is None:
                 # TODO: if using a baseline, but not GAE, what are the advantages?
-                advantages = q_values - ptu.to_numpy(values)
+                advantages = q_values - values
             else:
                 # TODO: implement GAE
                 batch_size = obs.shape[0]
 
                 # HINT: append a dummy T+1 value for simpler recursive calculation
+                # gae_t = delta_t + lambda * gat_t+1
                 values = np.append(values, [0])
                 advantages = np.zeros(batch_size + 1)
 
                 for i in reversed(range(batch_size)):
                     # TODO: recursively compute advantage estimates starting from timestep T.
-                    # HINT: use terminals to handle edge cases. terminals[i] is 1 if the state is the last in its
-                    # trajectory, and 0 otherwise.
-                    pass
+                    # HINT: use terminals to handle edge cases. terminals[i] is 1 if the state is the last in its trajectory, and 0 otherwise.
+                    if terminals[i] ==1:
+                      last_value = 0
+                      last_advantage = 0
+                      
+                    else:
+                      last_value =  values[i+1]
+                      last_advantage = advantages[i+1]
+                      
+                    delta_t = rewards[i] +  self.gamma * last_value - values[i]
+                    advantages[i] = delta_t + self.gamma * self.gae_lambda * last_advantage
 
                 # remove dummy advantage
                 advantages = advantages[:-1]
