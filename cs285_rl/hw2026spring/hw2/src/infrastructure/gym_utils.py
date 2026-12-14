@@ -238,6 +238,10 @@ env.close()
 def is_lunar_lander(env: gym.Env) -> bool:
     env_id = getattr(getattr(env, "spec", None), "id", None)
     return env_id is not None and env_id.startswith("LunarLander")
+
+def is_inverted_pendulum(env: gym.Env) -> bool:
+    env_id = getattr(getattr(env, "spec", None), "id", None)
+    return env_id is not None and env_id.startswith("InvertedPendulum")
   
   
 def classify_lunar_lander_episode(env, info):

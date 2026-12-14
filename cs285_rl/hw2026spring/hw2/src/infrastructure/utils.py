@@ -170,7 +170,10 @@ def prepare_env_action(env: gym.Env, action: torch.Tensor):
     # action=ac.item(): .item() extracts a Python scalar from a tensor containing exactly one element.
     if isinstance(action,torch.Tensor):
       # remove the batch dimension before calling env.step(): (1, 6) -> (6, )
-      action = action.squeeze(0).detach().cpu().numpy()
+      if action.dim()>1:
+        action = action.squeeze(0).detach().cpu().numpy()
+      else:
+        action = action.detach().cpu().numpy()
     return action
             
 

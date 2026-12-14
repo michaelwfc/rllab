@@ -34,10 +34,20 @@
       // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","-na","--exp_name", "cartpole_lb_rtg_na"],
       // "args":["--env_name","CartPole-v0","-n","100","-b","4000","-rtg","-na", "--video_log_freq", "10", "--exp_name", "cartpole_lb_rtg_na_video"],
 
-        "args":["--env_name","HalfCheetah-v4","-n","100","-b","5000","-eb","3000","-rtg","--discount","0.95","-lr","0.01","--exp_name", "cheetah-02"],
+      // "args":["--env_name","HalfCheetah-v4","-n","100","-b","5000","-eb","3000","-rtg","--discount","0.95","-lr","0.01","--exp_name", "cheetah"],
+      // "args":["--env_name","HalfCheetah-v4","-n","100","-b","5000","-eb","3000","-rtg","--discount","0.95","-lr","0.01","--use_baseline", "-blr", "0.01","-bgs","5","-na", "--video_log_freq","-1", "--exp_name", "cheetah-baseline-na2"],
 
-        
-        
+      // "args":["--env_name","LunarLander-v2","-n","200","-b","2000","-eb","2000","-rtg","--ep_len", "1000", "--discount","0.99","-lr","0.001", "-l","3", "-s","128", "--use_baseline", "--video_log_freq","10", "--gae_lambda","0.99","--exp_name", "lunar_lander_lambda0.99_v3"],
+      
+      "args":["--env_name","InvertedPendulum-v4","-n","100","-b","5000","-eb","1000","--exp_name", "pendulum_discount0.99_rtg_na_use_baseline_gae_lambda0.99_l3s128",
+       "--discount","0.99",
+       "-rtg",
+       "-na",
+        "--use_baseline", "-blr", "0.01","-bgs","5",
+        "--gae_lambda","0.99",
+      "-lr","0.001", "-l","3", "-s","128", 
+      // "--video_log_freq","-1",
+      ],
 
       "console":"integratedTerminal",
       "justMyCode":false,
