@@ -529,9 +529,390 @@ Can we estimate returns without waiting for the entire episode?
 This leads to bootstrapping.
 
 
-## 8.  Temporal Difference learning(TD,bootstrapping) 
 
-### **Bellman equations and Bootstrapping**
+## 9. Discount factor&#x20;\(\gamma\)
+
+What happens if the task has an infinite horizon?
+
+Without discounting, the cumulative reward could become unbounded.
+
+The lecture introduces:
+
+\[ \boxed{ G_t= \sum_{k=0}^{\infty}\gamma^k r_{t+k} } \]
+
+Where:
+
+\[ 0\leq\gamma\leq1 \]
+
+Interpretation:
+
+- \(\gamma=0\): only immediate reward matters.
+- \(\gamma\approx1\): future rewards matter almost as much as immediate rewards.
+- Smaller \(\gamma\): stronger preference for immediate rewards.
+
+For example, if \(\gamma=0.99\):
+
+\[ G_t= r_t+0.99r_{t+1}+0.99^2r_{t+2}+\cdots \]
+
+The lecture mentions 0.99 as a practical example.
+
+### 9.1 Does discounting change the MDP?
+
+**1. Start with the original discounted return**
+In a standard MDP, the discounted return is:
+\[
+G_t=\sum_{k=0}^{\infty}\gamma^k r_{t+k}
+\]
+
+where:
+- \(r_{t+k}\): reward received \(k\) steps into the future.
+- \(\gamma\in[0,1)\): discount factor.
+- \(\gamma^k\): weight assigned to that future reward.
+For example, suppose:
+\[
+\gamma=0.9
+\]
+
+And the agent receives a reward of 10 at every timestep.
+
+The discounted return is:
+\[
+G=10+0.9(10)+0.9^2(10)+0.9^3(10)+\cdots
+\]
+
+\[
+=10+9+8.1+7.29+\cdots
+\]
+
+The important question is:
+
+Why do we multiply future rewards by \(0.9, 0.9^2, 0.9^3,\ldots\)?
+
+
+
+This provides an alternative interpretation of discounted returns: future rewards are weighted by the probability that the process continues.
+
+The lecture gives an alternative interpretation.
+
+**2. Construct a modified MDP with random termination**
+
+
+An interesting point on page 12 is that discounting can be interpreted as modifying the transition structure.
+
+The lecture illustrates this by adding a termination transition with probability \(1-\gamma\) that you enter that state and recevie no reward forever. while retaining the original transition with probability \(\gamma\).
+
+Imagine modifying the original MDP.
+At every timestep, instead of always following the original transition dynamics, we introduce a random decision:
+- With probability \(\gamma\), continue the original MDP.
+- With probability \(1-\gamma\), transition to a new terminal state.
+The terminal state is absorbing: once the agent enters it, it receives zero reward forever.
+
+The modified transition probability is:
+\[
+\boxed{
+\tilde P(s'\mid s,a)=\gamma P(s'\mid s,a)
+}
+\]
+
+for original nonterminal states \(s'\).
+
+And:
+\[
+\boxed{
+\tilde P(s_{\text{terminal}}\mid s,a)=1-\gamma
+}
+\]
+
+This is exactly what the diagram on page 12 illustrates. The original transitions are retained, but their probabilities are scaled by \(\gamma\), and a new transition to the terminal state is introduced with probability \(1-\gamma\).
+
+Notice that we have not changed the original transition probabilities conditional on continuing. We have added another possibility: termination.
+
+
+**so this discount estimator is just expeted reward in this modified MDP.**
+
+**3. Why does this produce the same result as discounting?**
+
+This is the central mathematical derivation.
+
+Suppose the agent starts at timestep 0.
+
+Let \(C_k\) be an indicator variable:
+\[
+C_k=
+\begin{cases}
+1 & \text{if the agent survives until timestep }k\\
+0 & \text{otherwise}
+\end{cases}
+\]
+
+The probability of surviving one step is \(\gamma\).
+
+The probability of surviving two consecutive steps is:
+\[
+P(C_2=1)=\gamma\times\gamma=\gamma^2
+\]
+
+Similarly:
+\[
+P(C_k=1)=\gamma^k
+\]
+
+Now consider the return in the modified MDP.
+
+Since the agent only receives the reward at timestep \(k\) if it survives until that timestep:
+\[
+\tilde G=\sum_{k=0}^{\infty}C_k r_k
+\]
+
+Take the expectation:
+\[
+\mathbb E[\tilde G]
+=\
+\mathbb E\left[\sum_{k=0}^{\infty}C_k r_k\right]
+\]
+
+Using linearity of expectation:
+\[
+=\
+\sum_{k=0}^{\infty}\mathbb E[C_k r_k]
+\]
+
+Assuming the termination decisions are independent of the original MDP's trajectory:
+\[
+=\
+\sum_{k=0}^{\infty}
+P(C_k=1)\mathbb E[r_k]
+\]
+
+Substitute the survival probability:
+\[
+=\
+\sum_{k=0}^{\infty}
+\gamma^k\mathbb E[r_k]
+\]
+
+Therefore:
+\[
+\boxed{
+\mathbb E[\tilde G]
+=\
+\mathbb E\left[
+\sum_{k=0}^{\infty}\gamma^k r_k
+\right]
+}
+\]
+
+This is the mathematical equivalence.
+
+The expected undiscounted return in the modified MDP is equal to the expected discounted return in the original MDP.
+Core equivalence
+\[
+\boxed{
+V_{\text{modified MDP}}^\pi(s)
+=\
+V_{\text{discounted original MDP}}^\pi(s)
+}
+\]
+
+
+4. A numerical example
+Let's make the interpretation concrete.
+
+Suppose:
+- \(\gamma=0.9\).
+- The agent receives 10 at every timestep.
+- The original MDP never terminates.
+In the original MDP:
+
+| Timestep | Reward | Discount factor | Discounted reward |
+| -------- | ------ | --------------- | ----------------- |
+| 0        | 10     | 1.000           | 10                |
+| 1        | 10     | 0.900           | 9                 |
+| 2        | 10     | 0.810           | 8.1               |
+| 3        | 10     | 0.729           | 7.29              |
+| 4        | 10     | 0.6561          | 6.561             |
+
+The discounted return is:
+\[
+G=10+9+8.1+7.29+\cdots=100
+\]
+
+Now consider the modified MDP.
+
+Imagine running it 10,000 times.
+| Timestep | Probability of surviving until this timestep | Expected reward contribution |
+| -------- | -------------------------------------------- | ---------------------------- |
+| 0        | 1.000                                        | 10                           |
+| 1        | 0.900                                        | 9                            |
+| 2        | 0.810                                        | 8.1                          |
+| 3        | 0.729                                        | 7.29                         |
+| 4        | 0.6561                                       | 6.561  
+
+The expected total reward is also:
+\[
+\mathbb E[\tilde G]=100
+\]
+
+Why?
+
+Because the reward at timestep 3, for example, is received in only 72.9% of the simulated episodes. Its expected contribution is:
+\[
+0.729\times10=7.29
+\]
+
+That is exactly the discounted reward in the original MDP.
+
+**5. Does discounting actually change the MDP?**
+Here we need to distinguish two interpretations.
+
+| Perspective               | What happens?                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| Original discounted MDP   | The environment remains unchanged, but future rewards are multiplied by \(\gamma^k\).           |
+| Modified undiscounted MDP | The transition dynamics are changed by adding a random termination probability of \(1-\gamma\). |
+They are mathematically equivalent in terms of expected return, but they describe different ways of constructing the problem.
+
+This is an important distinction: we do not have to physically change the environment to use discounting. The modified MDP is an alternative mathematical interpretation.
+
+
+**6. Why is this interpretation useful?**
+It provides a useful way to understand why discounting is used in RL.
+
+**First: It gives future rewards a natural interpretation.**
+
+Instead of saying:
+A reward received 10 steps later is worth less because we arbitrarily assign it a smaller weight.
+
+We can say:
+There is a probability that the process will terminate before that reward is received.
+
+**Second: It connects discounted and undiscounted objectives.**
+
+We can study a discounted infinite-horizon problem as an equivalent undiscounted problem with random termination.
+
+**Third: It helps explain the mathematical properties of discounted value functions.**
+
+For bounded rewards and \(\gamma<1\), the infinite discounted sum is bounded:
+\[
+|G_t|
+\leq
+\sum_{k=0}^{\infty}\gamma^k R_{\max}
+=\
+\frac{R_{\max}}{1-\gamma}
+\]
+
+The random-termination interpretation gives an intuitive explanation for why the effective horizon is finite, even when the original environment can continue forever.
+
+**7. One important connection: discount factor and effective horizon**
+If \(\gamma=0.9\), the probability of surviving 10 steps is:
+\[
+0.9^{10}\approx0.349
+\]
+
+If \(\gamma=0.99\):
+\[
+0.99^{10}\approx0.904
+\]
+
+So a larger discount factor means a lower probability of terminating at each step and a longer effective horizon.
+
+A common rough approximation is:
+\[
+\boxed{H_{\text{effective}}\approx\frac{1}{1-\gamma}}
+\]
+
+| Discount factor | Approximate effective horizon |
+| --------------- | ----------------------------- |
+| 0.90            | 10 steps                      |
+| 0.95            | 20 steps                      |
+| 0.99            | 100 steps                     |
+| 0.999           | 1,000 steps                   |
+
+This is an approximation, not a hard episode-length limit.
+
+
+**Key takeaway**
+When the lecture says:
+"So this discount estimator is just expected reward in this modified MDP."
+
+It means:
+1. Start with the original MDP.
+2. Add a probability \(1-\gamma\) of terminating at every timestep.
+3. Keep the original transition dynamics with probability \(\gamma\).
+4. Give zero reward after termination.
+5. Calculate the ordinary, undiscounted expected return in this modified MDP.
+The probability of surviving until timestep \(k\) is \(\gamma^k\), so the expected contribution of reward \(r_k\) is exactly \(\gamma^k\mathbb E[r_k]\).
+
+My recommendation: Remember this as the survival probability interpretation of discounting. It is especially useful when studying infinite-horizon MDPs, Bellman equations, and the distinction between episodic and continuing tasks.
+
+
+## 10. Time-varying vs. time-invariant value functions
+
+
+Initially, we can write the critic as:
+
+\[ \hat V_\phi(s_t) \]
+
+The training data consists of:
+
+\[ (s_t,r_t+\gamma\hat V_\phi(s_{t+1})) \]
+
+However, if the environment's dynamics and reward structure are stationary, we often do not need to distinguish between different timestep indices.
+
+We can represent each transition as:
+
+\[ (s_i,a_i,s_i') \]
+
+and train on:
+
+\[ \left( s_i,\, r(s_i,a_i)+\gamma\hat V_\phi(s_i') \right) \]
+
+This is a notational simplification: we have not changed the underlying learning problem.
+
+### Policy evaluation Historical examples
+
+
+
+- TD-Gammon (Gerald Tesauro, 1992).
+- AlphaGo (Silver et al., 2016).
+
+In both cases, the value network estimates the expected game outcome given the current board state.
+
+The game outcome becomes the reward, and the board position becomes the state.
+
+This demonstrates that value-function learning is useful even when rewards are sparse and only become available at the end of a game.
+
+
+# Part 3. A Basic Actor-Critic Algorithm
+
+## 11. What is Actor-Critic?
+
+We now have two components:
+
+1. A policy that chooses actions.
+2. A value function that evaluates states.
+
+Combining them gives us Actor-Critic.
+
+### Actor-Critic architecture
+
+- **Actor** | \(\pi_\theta(a|s)\) | Policy network | Decides what action to take | 
+- **Critic** | \(\hat V_\phi(s)\)  | Value network  |  Evaluates how good the state is |
+
+- **Advantage estimation** | \( \hat A(s,a) = r+\gamma\hat V(s')-\hat V(s) \) | The critic provides the learning signal used to update the actor.
+
+The actor and critic have different objectives:
+
+| Component | Objective                           | Parameters   |
+| --------- | ----------------------------------- | ------------ |
+| Actor     | Maximize expected cumulative reward | \(\theta\) |
+| Critic    | Minimize value prediction error     | \(\phi\)   |
+
+They are trained together, but their losses are different.
+
+## 12. Deriving the basic Actor-Critic algorithm
+
+
+### Temporal Difference learning：Bootstrapping
 
 The fundamental idea is:
 
@@ -559,10 +940,6 @@ This is an approximation because:
 1. \(V_\phi\) is not necessarily the true value function.
 2. We usually observe one sampled transition rather than the full expectation.
 3. The neural network may not be able to represent the exact value function.
-
-For the action-value function:
-
-\[ Q^\pi(s,a) = \mathbb E \left[ r(s,a)+\gamma V^\pi(s') \mid s,a \right] \]
 
 
 
@@ -630,11 +1007,99 @@ This is a **bootstrapped target** because part of the target comes from the crit
 
 **The central idea to remember:**
 
-The Bellman equation gives us a recursive relationship between the value of the current state and the value of the next state. Since the true value function is unknown, we substitute the critic's current estimate for the next-state value and use the result as a supervised regression target.
+**The Bellman equation** gives us **a recursive relationship** between the value of the current state and the value of the next state. Since the true value function is unknown, we substitute the critic's current estimate for the next-state value and use the result as a supervised regression target.
 
 That is why bootstrapping makes value-function learning possible without waiting for the entire future to unfold.
 
 ----
+
+
+### **One-step Temporal-Difference (TD) error**
+
+
+\[ \boxed{ \hat A(s_t,a_t) = r(s_t,a_t) +\gamma\hat V_\phi(s_{t+1}) -\hat V_\phi(s_t) } \]
+
+This is the **one-step TD advantage estimate**.
+
+It is also called the **one-step TD error** in this context.
+
+
+
+The difference between the target and the current estimate is called the TD error.
+
+\[ \boxed{ \delta_{t+l} = r_{t+l} +\gamma\hat V_\phi(s_{t+l+1}) -\hat V_\phi(s_{t+l}) } \]
+
+\(\delta_{t+l}\) is the **one-step Temporal-Difference (TD) error at time step&#x20;**\(t+l\).
+
+It measures the difference between:
+
+- The actual reward received plus the critic's estimated value of the next state.
+- The critic's estimated value of the current state.
+
+
+Let's break it down.
+
+**1. Understand each term**
+
+| Term                           | Meaning                                       |
+| ------------------------------ | --------------------------------------------- |
+| \(r_{t+l}\)                 | Reward received at time \(t+l\)             |
+| \(\hat V_\phi(s_{t+l})\)   | Critic's estimated value of the current state |
+| \(\hat V_\phi(s_{t+l+1})\) | Critic's estimated value of the next state    |
+| \(\gamma\)                   | Discount factor                               |
+
+The TD error tells us whether the observed outcome was better or worse than the critic expected.
+
+- \(\delta_{t+l}>0\): Better than expected.
+- \(\delta_{t+l}<0\): Worse than expected.
+- \(\delta_{t+l}=0\): Exactly as expected.
+
+
+Let's understand the intuition.
+
+Suppose:
+
+\[ \hat V(s_t)=50 \]
+
+\[ r_t=10 \]
+
+\[ \gamma=0.99 \]
+
+\[ \hat V(s_{t+1})=60 \]
+
+Then:
+
+\[ \hat A_t = 10+0.99(60)-50 \]
+
+\[ \boxed{\hat A_t=19.4} \]
+
+The action produced a better-than-expected outcome.
+
+The actor should increase the probability of taking this action in a similar state.
+
+If the advantage were negative, the actor would decrease its probability.
+
+
+So the same TD error has two roles:
+- **Critic**: measures the error between the current value prediction and its bootstrapped target.
+- **Actor**: estimates whether the sampled action performed better or worse than expected, and uses that information to improve the policy.
+
+
+
+
+
+
+
+GAE extends this idea by combining multiple future TD errors:
+\[
+\hat A_t^{GAE}
+=\
+\delta_t+\gamma\lambda\delta_{t+1}
++(\gamma\lambda)^2\delta_{t+2}+\cdots
+\]
+
+
+
 
 ### Implementation detail: Semi-gradient TD update
 
@@ -1091,479 +1556,6 @@ This is the classic bias-variance trade-off in reinforcement learning.
 
 **Temporal-Difference (TD)  targets** are usually lower variance, but introduce bias when the critic is inaccurate.
 
-## 9. Discount factor&#x20;\(\gamma\)
-
-What happens if the task has an infinite horizon?
-
-Without discounting, the cumulative reward could become unbounded.
-
-The lecture introduces:
-
-\[ \boxed{ G_t= \sum_{k=0}^{\infty}\gamma^k r_{t+k} } \]
-
-Where:
-
-\[ 0\leq\gamma\leq1 \]
-
-Interpretation:
-
-- \(\gamma=0\): only immediate reward matters.
-- \(\gamma\approx1\): future rewards matter almost as much as immediate rewards.
-- Smaller \(\gamma\): stronger preference for immediate rewards.
-
-For example, if \(\gamma=0.99\):
-
-\[ G_t= r_t+0.99r_{t+1}+0.99^2r_{t+2}+\cdots \]
-
-The lecture mentions 0.99 as a practical example.
-
-### 9.1 Does discounting change the MDP?
-
-**1. Start with the original discounted return**
-In a standard MDP, the discounted return is:
-\[
-G_t=\sum_{k=0}^{\infty}\gamma^k r_{t+k}
-\]
-
-where:
-- \(r_{t+k}\): reward received \(k\) steps into the future.
-- \(\gamma\in[0,1)\): discount factor.
-- \(\gamma^k\): weight assigned to that future reward.
-For example, suppose:
-\[
-\gamma=0.9
-\]
-
-And the agent receives a reward of 10 at every timestep.
-
-The discounted return is:
-\[
-G=10+0.9(10)+0.9^2(10)+0.9^3(10)+\cdots
-\]
-
-\[
-=10+9+8.1+7.29+\cdots
-\]
-
-The important question is:
-
-Why do we multiply future rewards by \(0.9, 0.9^2, 0.9^3,\ldots\)?
-
-
-
-This provides an alternative interpretation of discounted returns: future rewards are weighted by the probability that the process continues.
-
-The lecture gives an alternative interpretation.
-
-**2. Construct a modified MDP with random termination**
-
-
-An interesting point on page 12 is that discounting can be interpreted as modifying the transition structure.
-
-The lecture illustrates this by adding a termination transition with probability \(1-\gamma\) that you enter that state and recevie no reward forever. while retaining the original transition with probability \(\gamma\).
-
-Imagine modifying the original MDP.
-At every timestep, instead of always following the original transition dynamics, we introduce a random decision:
-- With probability \(\gamma\), continue the original MDP.
-- With probability \(1-\gamma\), transition to a new terminal state.
-The terminal state is absorbing: once the agent enters it, it receives zero reward forever.
-
-The modified transition probability is:
-\[
-\boxed{
-\tilde P(s'\mid s,a)=\gamma P(s'\mid s,a)
-}
-\]
-
-for original nonterminal states \(s'\).
-
-And:
-\[
-\boxed{
-\tilde P(s_{\text{terminal}}\mid s,a)=1-\gamma
-}
-\]
-
-This is exactly what the diagram on page 12 illustrates. The original transitions are retained, but their probabilities are scaled by \(\gamma\), and a new transition to the terminal state is introduced with probability \(1-\gamma\).
-
-Notice that we have not changed the original transition probabilities conditional on continuing. We have added another possibility: termination.
-
-
-**so this discount estimator is just expeted reward in this modified MDP.**
-
-**3. Why does this produce the same result as discounting?**
-
-This is the central mathematical derivation.
-
-Suppose the agent starts at timestep 0.
-
-Let \(C_k\) be an indicator variable:
-\[
-C_k=
-\begin{cases}
-1 & \text{if the agent survives until timestep }k\\
-0 & \text{otherwise}
-\end{cases}
-\]
-
-The probability of surviving one step is \(\gamma\).
-
-The probability of surviving two consecutive steps is:
-\[
-P(C_2=1)=\gamma\times\gamma=\gamma^2
-\]
-
-Similarly:
-\[
-P(C_k=1)=\gamma^k
-\]
-
-Now consider the return in the modified MDP.
-
-Since the agent only receives the reward at timestep \(k\) if it survives until that timestep:
-\[
-\tilde G=\sum_{k=0}^{\infty}C_k r_k
-\]
-
-Take the expectation:
-\[
-\mathbb E[\tilde G]
-=\
-\mathbb E\left[\sum_{k=0}^{\infty}C_k r_k\right]
-\]
-
-Using linearity of expectation:
-\[
-=\
-\sum_{k=0}^{\infty}\mathbb E[C_k r_k]
-\]
-
-Assuming the termination decisions are independent of the original MDP's trajectory:
-\[
-=\
-\sum_{k=0}^{\infty}
-P(C_k=1)\mathbb E[r_k]
-\]
-
-Substitute the survival probability:
-\[
-=\
-\sum_{k=0}^{\infty}
-\gamma^k\mathbb E[r_k]
-\]
-
-Therefore:
-\[
-\boxed{
-\mathbb E[\tilde G]
-=\
-\mathbb E\left[
-\sum_{k=0}^{\infty}\gamma^k r_k
-\right]
-}
-\]
-
-This is the mathematical equivalence.
-
-The expected undiscounted return in the modified MDP is equal to the expected discounted return in the original MDP.
-Core equivalence
-\[
-\boxed{
-V_{\text{modified MDP}}^\pi(s)
-=\
-V_{\text{discounted original MDP}}^\pi(s)
-}
-\]
-
-
-4. A numerical example
-Let's make the interpretation concrete.
-
-Suppose:
-- \(\gamma=0.9\).
-- The agent receives 10 at every timestep.
-- The original MDP never terminates.
-In the original MDP:
-
-| Timestep | Reward | Discount factor | Discounted reward |
-| -------- | ------ | --------------- | ----------------- |
-| 0        | 10     | 1.000           | 10                |
-| 1        | 10     | 0.900           | 9                 |
-| 2        | 10     | 0.810           | 8.1               |
-| 3        | 10     | 0.729           | 7.29              |
-| 4        | 10     | 0.6561          | 6.561             |
-
-The discounted return is:
-\[
-G=10+9+8.1+7.29+\cdots=100
-\]
-
-Now consider the modified MDP.
-
-Imagine running it 10,000 times.
-| Timestep | Probability of surviving until this timestep | Expected reward contribution |
-| -------- | -------------------------------------------- | ---------------------------- |
-| 0        | 1.000                                        | 10                           |
-| 1        | 0.900                                        | 9                            |
-| 2        | 0.810                                        | 8.1                          |
-| 3        | 0.729                                        | 7.29                         |
-| 4        | 0.6561                                       | 6.561  
-
-The expected total reward is also:
-\[
-\mathbb E[\tilde G]=100
-\]
-
-Why?
-
-Because the reward at timestep 3, for example, is received in only 72.9% of the simulated episodes. Its expected contribution is:
-\[
-0.729\times10=7.29
-\]
-
-That is exactly the discounted reward in the original MDP.
-
-**5. Does discounting actually change the MDP?**
-Here we need to distinguish two interpretations.
-
-| Perspective               | What happens?                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------- |
-| Original discounted MDP   | The environment remains unchanged, but future rewards are multiplied by \(\gamma^k\).           |
-| Modified undiscounted MDP | The transition dynamics are changed by adding a random termination probability of \(1-\gamma\). |
-They are mathematically equivalent in terms of expected return, but they describe different ways of constructing the problem.
-
-This is an important distinction: we do not have to physically change the environment to use discounting. The modified MDP is an alternative mathematical interpretation.
-
-
-**6. Why is this interpretation useful?**
-It provides a useful way to understand why discounting is used in RL.
-
-**First: It gives future rewards a natural interpretation.**
-
-Instead of saying:
-A reward received 10 steps later is worth less because we arbitrarily assign it a smaller weight.
-
-We can say:
-There is a probability that the process will terminate before that reward is received.
-
-**Second: It connects discounted and undiscounted objectives.**
-
-We can study a discounted infinite-horizon problem as an equivalent undiscounted problem with random termination.
-
-**Third: It helps explain the mathematical properties of discounted value functions.**
-
-For bounded rewards and \(\gamma<1\), the infinite discounted sum is bounded:
-\[
-|G_t|
-\leq
-\sum_{k=0}^{\infty}\gamma^k R_{\max}
-=\
-\frac{R_{\max}}{1-\gamma}
-\]
-
-The random-termination interpretation gives an intuitive explanation for why the effective horizon is finite, even when the original environment can continue forever.
-
-**7. One important connection: discount factor and effective horizon**
-If \(\gamma=0.9\), the probability of surviving 10 steps is:
-\[
-0.9^{10}\approx0.349
-\]
-
-If \(\gamma=0.99\):
-\[
-0.99^{10}\approx0.904
-\]
-
-So a larger discount factor means a lower probability of terminating at each step and a longer effective horizon.
-
-A common rough approximation is:
-\[
-\boxed{H_{\text{effective}}\approx\frac{1}{1-\gamma}}
-\]
-
-| Discount factor | Approximate effective horizon |
-| --------------- | ----------------------------- |
-| 0.90            | 10 steps                      |
-| 0.95            | 20 steps                      |
-| 0.99            | 100 steps                     |
-| 0.999           | 1,000 steps                   |
-
-This is an approximation, not a hard episode-length limit.
-
-
-**Key takeaway**
-When the lecture says:
-"So this discount estimator is just expected reward in this modified MDP."
-
-It means:
-1. Start with the original MDP.
-2. Add a probability \(1-\gamma\) of terminating at every timestep.
-3. Keep the original transition dynamics with probability \(\gamma\).
-4. Give zero reward after termination.
-5. Calculate the ordinary, undiscounted expected return in this modified MDP.
-The probability of surviving until timestep \(k\) is \(\gamma^k\), so the expected contribution of reward \(r_k\) is exactly \(\gamma^k\mathbb E[r_k]\).
-
-My recommendation: Remember this as the survival probability interpretation of discounting. It is especially useful when studying infinite-horizon MDPs, Bellman equations, and the distinction between episodic and continuing tasks.
-
-
-## 10. Time-varying vs. time-invariant value functions
-
-
-Initially, we can write the critic as:
-
-\[ \hat V_\phi(s_t) \]
-
-The training data consists of:
-
-\[ (s_t,r_t+\gamma\hat V_\phi(s_{t+1})) \]
-
-However, if the environment's dynamics and reward structure are stationary, we often do not need to distinguish between different timestep indices.
-
-We can represent each transition as:
-
-\[ (s_i,a_i,s_i') \]
-
-and train on:
-
-\[ \left( s_i,\, r(s_i,a_i)+\gamma\hat V_\phi(s_i') \right) \]
-
-This is a notational simplification: we have not changed the underlying learning problem.
-
-### Policy evaluation Historical examples
-
-
-
-- TD-Gammon (Gerald Tesauro, 1992).
-- AlphaGo (Silver et al., 2016).
-
-In both cases, the value network estimates the expected game outcome given the current board state.
-
-The game outcome becomes the reward, and the board position becomes the state.
-
-This demonstrates that value-function learning is useful even when rewards are sparse and only become available at the end of a game.
-
-
-# Part 3. A Basic Actor-Critic Algorithm
-
-## 11. What is Actor-Critic?
-
-We now have two components:
-
-1. A policy that chooses actions.
-2. A value function that evaluates states.
-
-Combining them gives us Actor-Critic.
-
-### Actor-Critic architecture
-
-- **Actor** | \(\pi_\theta(a|s)\) | Policy network | Decides what action to take | 
-- **Critic** | \(\hat V_\phi(s)\)  | Value network  |  Evaluates how good the state is |
-
-- **Advantage estimation** | \( \hat A(s,a) = r+\gamma\hat V(s')-\hat V(s) \) | The critic provides the learning signal used to update the actor.
-
-The actor and critic have different objectives:
-
-| Component | Objective                           | Parameters   |
-| --------- | ----------------------------------- | ------------ |
-| Actor     | Maximize expected cumulative reward | \(\theta\) |
-| Critic    | Minimize value prediction error     | \(\phi\)   |
-
-They are trained together, but their losses are different.
-
-## 12. Deriving the basic Actor-Critic algorithm
-
-
-### **One-step Temporal-Difference (TD) error**
-Start with the Bellman equation:
-
-\[ Q^\pi(s_t,a_t) = r(s_t,a_t)+ \gamma\mathbb E[V^\pi(s_{t+1})] \]
-
-We can approximate the action value using the critic:
-
-\[ \hat Q(s_t,a_t) = r(s_t,a_t)+ \gamma\hat V_\phi(s_{t+1}) \]
-
-Now subtract the current state value:
-
-\[ \boxed{ \hat A(s_t,a_t) = r(s_t,a_t) +\gamma\hat V_\phi(s_{t+1}) -\hat V_\phi(s_t) } \]
-
-This is the **one-step TD advantage estimate**.
-
-It is also called the **one-step TD error** in this context.
-
-
-
-The difference between the target and the current estimate is called the TD error.
-
-\[ \boxed{ \delta_{t+l} = r_{t+l} +\gamma\hat V_\phi(s_{t+l+1}) -\hat V_\phi(s_{t+l}) } \]
-
-\(\delta_{t+l}\) is the **one-step Temporal-Difference (TD) error at time step&#x20;**\(t+l\).
-
-It measures the difference between:
-
-- The actual reward received plus the critic's estimated value of the next state.
-- The critic's estimated value of the current state.
-
-
-Let's break it down.
-
-**1. Understand each term**
-
-| Term                           | Meaning                                       |
-| ------------------------------ | --------------------------------------------- |
-| \(r_{t+l}\)                 | Reward received at time \(t+l\)             |
-| \(\hat V_\phi(s_{t+l})\)   | Critic's estimated value of the current state |
-| \(\hat V_\phi(s_{t+l+1})\) | Critic's estimated value of the next state    |
-| \(\gamma\)                   | Discount factor                               |
-
-The TD error tells us whether the observed outcome was better or worse than the critic expected.
-
-- \(\delta_{t+l}>0\): Better than expected.
-- \(\delta_{t+l}<0\): Worse than expected.
-- \(\delta_{t+l}=0\): Exactly as expected.
-
-
-Let's understand the intuition.
-
-Suppose:
-
-\[ \hat V(s_t)=50 \]
-
-\[ r_t=10 \]
-
-\[ \gamma=0.99 \]
-
-\[ \hat V(s_{t+1})=60 \]
-
-Then:
-
-\[ \hat A_t = 10+0.99(60)-50 \]
-
-\[ \boxed{\hat A_t=19.4} \]
-
-The action produced a better-than-expected outcome.
-
-The actor should increase the probability of taking this action in a similar state.
-
-If the advantage were negative, the actor would decrease its probability.
-
-
-So the same TD error has two roles:
-- **Critic**: measures the error between the current value prediction and its bootstrapped target.
-- **Actor**: estimates whether the sampled action performed better or worse than expected, and uses that information to improve the policy.
-
-
-
-
-
-
-
-GAE extends this idea by combining multiple future TD errors:
-\[
-\hat A_t^{GAE}
-=\
-\delta_t+\gamma\lambda\delta_{t+1}
-+(\gamma\lambda)^2\delta_{t+2}+\cdots
-\]
 
 ## 13. Batch Actor-Critic
 
@@ -2168,7 +2160,7 @@ The lecture uses it to illustrate the transition from basic Actor-Critic to prac
 
 We now have a basic algorithm, but there is still an important problem.
 
-**Policy gradient: the Monte Carlo With a baseline**
+**A: Policy gradient: the Monte Carlo With a baseline**
 we use the reward-to-go:
 
 
@@ -2193,7 +2185,7 @@ But it depends on the entire sampled future, so it has higher variance.
 
 
 
-**Actor-Critic**:
+**B: Actor-Critic**:
 
 \[ \boxed{ \nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{H} \nabla_\theta\log\pi_\theta(a_t^{(i)}|s_t^{(i)})  \hat A_{TD}(s_t,a_t) } \]
 
@@ -2855,7 +2847,8 @@ Notice the two components:
 - \(G_t^{(n)}\): estimated return after taking action \(a_t\).
 - \(\hat V_\phi(s_t)\): estimated average return from the current state.
 
-- **Monte Carlo**
+
+**Monte Carlo**
 
 Why not simply observe the entire trajectory and calculate the actual return?
 For a complete episode:

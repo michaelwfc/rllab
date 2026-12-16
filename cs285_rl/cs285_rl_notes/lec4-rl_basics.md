@@ -1688,7 +1688,7 @@ This means: **The value function&#x20;**\(V_\pi(s_{t})\)**&#x20;is the expected 
 
 - The fundamental mathematical difference between the state-value function \(V^\pi\) and the action-value function \(Q^\pi\) is **what we condition on** when calculating the expected return.
 
-- \(V^\pi\) evaluates **a state**, while \(Q^\pi\) evaluate**s a particular action taken in that state**.
+- \(V^\pi\) evaluates **a state**, while \(Q^\pi\) evaluates **a particular action taken in that state**.
 
 
 ###### *Why is V(s) the expectation of Q(s,a)?**
@@ -1732,7 +1732,7 @@ Given the current state, the agent might choose different actions. We calculate 
 
 This gives us the two fundamental relationships:
 
-\[ \boxed{ \begin{aligned} Q_\pi(s,a) &=r(s,a)+\gamma\mathbb E_{s'}[V_\pi(s')]\ V_\pi(s) &=\mathbb E_{a\sim\pi}[Q_\pi(s,a)] \end{aligned} } \]
+\[ \boxed{ \begin{aligned} Q_\pi(s,a) &=r(s,a)+\gamma\mathbb E_{s'}[V_\pi(s')]\\ V_\pi(s) &=\mathbb E_{a\sim\pi}[Q_\pi(s,a)] \end{aligned} } \]
 
 ######  A numerical example
 
@@ -1880,7 +1880,8 @@ Because the general law of iterated expectations says that we first condition on
 
 ----
 
-##### **Bellman expectation equation for value function**
+#### 4. Bellman expectation equation
+##### **A. Bellman expectation equation for value function**
 
 \[
 \boxed{
@@ -2128,7 +2129,7 @@ This is the fundamental mechanism behind TD learning and a major reason RL algor
 
 ----
 
-##### The Markov property
+###### The Markov property
 Now comes the Markov property.
 
 In a Markov Decision Process, once we know the next state \(s_{t+1}\), the future evolution depends on that state (and the policy), not on the previous history.
@@ -2204,7 +2205,7 @@ First calculate expected future return for each next state, then average over po
 \[ \mathbb E_{s_{t+1}}[V^\pi(s_{t+1})] \]
 
 
-#### 4. **Bellman expectation equation for the Q-function**
+##### **B. Bellman expectation equation for the Q-function**
 
 How this connects to the Bellman equation
 
@@ -2361,156 +2362,11 @@ The derivation comes from one simple but powerful idea:
 The Bellman equation is essentially this decomposition written in terms of conditional expectations.
 
 
-
-
-
-#### 5. **Bellman expectation vs. Bellman optimality**
-
-The distinction is:
-- **Bellman expectation equations**: evaluate a given policy \(\pi\). The next action is selected according to the existing policy \(\pi\).
-- **Bellman optimality equations**: describe the optimal value achievable by choosing the best actions. The next action is selected to maximize the future Q-value.
-
-
-You will encounter two similar-looking equations in RL.
-
-**A. Bellman optimality equation for Q-function**
-
-|Equation| Equation                                                            | Meaning                                                    |
-|------------| ------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Bellman expectation equation| \(Q_\pi(s,a)=r(s,a)+\gamma\mathbb E_{s'}[V_\pi(s')]\)            |  evaluate a fixed policy |
-|Bellman optimality equation | \(Q^*(s,a)=r(s,a)+\gamma\mathbb E_{s'}[\max_{a'}Q^*(s',a')]\) | evaluate the optimal policy   |
-
-
-Why max instead of expectation?
-
-Because the optimal policy chooses the action with the highest expected future return.
-
-
-This distinction is fundamental to understanding the difference between policy evaluation and policy improvement, and eventually Q-learning.
-
-
-**B. Bellman optimality equation for value function**
-
-Similarly:
-\[
-\boxed{
-V^*(s)
-=\
-\max_a
-\left[
-r(s,a)+
-\gamma\mathbb E_{s'\sim P(\cdot\mid s,a)}
-[V^*(s')]
-\right]
-}
-\]
-
-This says:
-
-The optimal value of state \(s\) is the maximum expected return among all possible first actions, assuming optimal behavior afterward.
-
-The relationship between optimal V and Q is:
-\[
-\boxed{
-V^*(s)=\max_a Q^*(s,a)
-}
-\]
-
-This is different from the policy-specific relationship:
-\[
-V^\pi(s)=\mathbb E_{a\sim\pi(\cdot\mid s)}
-[Q^\pi(s,a)]
-\]
-
-
 The two Bellman expectation equations are mathematically equivalent representations of policy evaluation: one uses \(Q^\pi\), and the other uses \(V^\pi\).
 
 
-----
 
-
-### The big picture: 
-#### Why this derivation matters
-
-Step 1 :  **Trajectory-level objective**
-
-\[ J(\theta)=\mathbb E_\tau[\sum_t r(s_t,a_t)] \]
-
-Evaluate the expected reward of complete trajectories.
-
-Step 2 :  **Condition on the initial state and action**
-
-\[ \mathbb E_{s_1}\mathbb E_{a_1}[\text{immediate + future rewards}] \]
-
-Separate the first decision from what happens afterward.
-
-Step 3 : **Define the Q-function**
-
-\[ Q_\pi(s,a)=\mathbb E_\pi[\text{return}\mid s,a] \]
-
-Summarize all expected future rewards in one function.
-
-Step 4 : **Rewrite the objective**
-
-\[ J(\theta)=\mathbb E_{s_1,a_1}[Q_\pi(s_1,a_1)] \]
-
-Now the objective is expressed in terms of state-action values.
-
-**One subtle but important point**
-
-You might wonder: if knowing \(Q_\pi(s,a)\) makes policy improvement easier, why don't we simply calculate Q for every state-action pair?
-
-Because in realistic problems:
-
-- The state space may be enormous or continuous.
-- The environment transition probabilities may be unknown.
-- Future trajectories are stochastic.
-- Computing exact expected returns may be computationally infeasible.
-
-This is why RL algorithms learn or estimate Q-functions from sampled experience.
-
-For example:
-
-- **DQN:** Learns an approximation \(Q_\phi(s,a)\) using a neural network.
-- **Policy Gradient:** Uses estimates of returns or Q-values to guide policy parameter updates.
-- **Actor-Critic:** Uses a critic to estimate value information and an actor to update the policy.
-
-These are different ways of exploiting the same underlying idea.
-
-
-
-
-
-
-#### Check your understanding
-
-Consider this question:
-
-Suppose the agent is in state \(s\), and it can choose between two actions:
-
-\[ Q_\pi(s,a_1)=10 \]
-
-\[ Q_\pi(s,a_2)=4 \]
-
-Assume these Q-values are exact.
-
-**Why is it reasonable to increase the probability of choosing&#x20;**\(a_1\)**, rather than&#x20;**\(a_2\)**?**
-
-Think about the relationship between:
-
-1. Immediate reward.
-2. Expected future reward.
-3. Expected total return.
-
-The most important insight to retain from this lecture is:
-
-**The Q-function converts a long-horizon decision-making problem into an action-evaluation problem: how good is this action, given the current state, assuming we follow policy&#x20;**\(\pi\)**&#x20;afterward?**
-
-
-
-----
-
-#### **Value function vs Q function**:
+##### **C. Value function & Q function**:
 
 
 | Function         | Meaning                                | What is given? |	What is averaged? |
@@ -2657,9 +2513,630 @@ The relationship between \(V\) and \(Q\) is therefore not an arbitrary definitio
 
 
 
+----
+
+##### Why this derivation matters
+
+Step 1 :  **Trajectory-level objective**
+
+\[ J(\theta)=\mathbb E_\tau[\sum_t r(s_t,a_t)] \]
+
+Evaluate the expected reward of complete trajectories.
+
+Step 2 :  **Condition on the initial state and action**
+
+\[ \mathbb E_{s_1}\mathbb E_{a_1}[\text{immediate + future rewards}] \]
+
+Separate the first decision from what happens afterward.
+
+Step 3 : **Define the Q-function**
+
+\[ Q_\pi(s,a)=\mathbb E_\pi[\text{return}\mid s,a] \]
+
+Summarize all expected future rewards in one function.
+
+Step 4 : **Rewrite the objective**
+
+\[ J(\theta)=\mathbb E_{s_1,a_1}[Q_\pi(s_1,a_1)] \]
+
+Now the objective is expressed in terms of state-action values.
+
+**One subtle but important point**
+
+You might wonder: if knowing \(Q_\pi(s,a)\) makes policy improvement easier, why don't we simply calculate Q for every state-action pair?
+
+Because in realistic problems:
+
+- The state space may be enormous or continuous.
+- The environment transition probabilities may be unknown.
+- Future trajectories are stochastic.
+- Computing exact expected returns may be computationally infeasible.
+
+This is why RL algorithms learn or estimate Q-functions from sampled experience.
+
+For example:
+
+- **DQN:** Learns an approximation \(Q_\phi(s,a)\) using a neural network.
+- **Policy Gradient:** Uses estimates of returns or Q-values to guide policy parameter updates.
+- **Actor-Critic:** Uses a critic to estimate value information and an actor to update the policy.
+
+These are different ways of exploiting the same underlying idea.
 
 
 
+
+
+
+##### Check your understanding
+
+Consider this question:
+
+Suppose the agent is in state \(s\), and it can choose between two actions:
+
+\[ Q_\pi(s,a_1)=10 \]
+
+\[ Q_\pi(s,a_2)=4 \]
+
+Assume these Q-values are exact.
+
+**Why is it reasonable to increase the probability of choosing&#x20;**\(a_1\)**, rather than&#x20;**\(a_2\)**?**
+
+Think about the relationship between:
+
+1. Immediate reward.
+2. Expected future reward.
+3. Expected total return.
+
+The most important insight to retain from this lecture is:
+
+**The Q-function converts a long-horizon decision-making problem into an action-evaluation problem: how good is this action, given the current state, assuming we follow policy&#x20;**\(\pi\)**&#x20;afterward?**
+
+
+
+----
+
+
+### 7. Bellman Optimality Equation
+
+
+#### 0. Bellman Optimality Equation vs Bellman expectation Equation
+
+The distinction is:
+- **Bellman expectation equations**: evaluate a given policy \(\pi\). The next action is selected according to the existing policy \(\pi\).
+- **Bellman optimality equations**: describe the optimal value achievable by choosing the best actions. The next action is selected to maximize the future Q-value.
+
+
+You will encounter two similar-looking equations in RL.
+
+##### **A. Bellman optimality equation for value function**
+
+\[
+\boxed{
+V^*(s)
+=\
+\max_a
+\left[
+r(s,a)+
+\gamma\mathbb E_{s'\sim P(\cdot\mid s,a)}
+[V^*(s')]
+\right]
+}
+\]
+
+This says:
+
+The optimal value of state \(s\) is the maximum expected return among all possible first actions, assuming optimal behavior afterward.
+
+
+
+##### **B. Bellman optimality equation for Q-function**
+
+|Equation| Equation                                                            | Meaning                                                    |
+|------------| ------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Bellman expectation equation| \(Q_\pi(s,a)=r(s,a)+\gamma\mathbb E_{s'}[V_\pi(s')]\)            |  evaluate a fixed policy |
+|Bellman optimality equation | \(Q^*(s,a)=r(s,a)+\gamma\mathbb E_{s'}[\max_{a'}Q^*(s',a')]\) | evaluate the optimal policy   |
+
+
+Why max instead of expectation?
+
+Because the optimal policy chooses the action with the highest expected future return.
+
+
+This distinction is fundamental to understanding the difference between policy evaluation and policy improvement, and eventually Q-learning.
+
+
+##### **C. The relationship between Optimal V and Q**
+
+\[
+\boxed{
+V^*(s)=\max_a Q^*(s,a)
+}
+\]
+
+This is different from the policy-specific relationship:
+\[
+V^\pi(s)=\mathbb E_{a\sim\pi(\cdot\mid s)}
+[Q^\pi(s,a)]
+\]
+
+
+
+
+The Bellman optimality equations are derived from the **definition of the optimal value function and the principle of optimality**.
+
+The key idea is:
+
+> An optimal policy must choose the best possible action now, and then continue behaving optimally from the next state onward.
+
+Let's derive both equations from first principles. Once you understand this derivation, the transition from policy iteration to value iteration and then to Q-learning becomes much more intuitive.
+
+#### 1. The definition of the Optimal Value/Action-Value function
+
+First, recall the state-value function under a particular policy \(\pi\):
+
+\[ V^\pi(s)= \mathbb E_\pi \left[ \sum_{t=0}^{\infty}\gamma^t r_t \mid s_0=s \right] \]
+
+This measures the expected cumulative discounted reward when we:
+
+1. Start at state \(s\).
+2. Follow policy \(\pi\).
+3. Continue until the end of the episode (or indefinitely).
+
+Now, what if we don't want to evaluate a particular policy?
+
+Instead, we want to know:
+
+**What is the maximum expected return we could achieve starting from state&#x20;**\(s\)**, assuming we make optimal decisions?**
+
+This leads to the definition of the optimal state-value function:
+
+\[ \boxed{ V^*(s)=\max_\pi V^\pi(s) } \]
+
+Here, the maximum is over all possible policies.
+
+Similarly, define the optimal action-value function:
+
+\[ \boxed{ Q^*(s,a)=\max_\pi Q^\pi(s,a) } \]
+
+There is one important distinction:
+
+- \(V^*(s)\): We can choose the first action optimally.
+- \(Q^*(s,a)\): The first action is already fixed to \(a\); we optimize all subsequent decisions.
+
+This distinction is the foundation of the derivation.
+
+#### 2. Deriving the Bellman optimality equation for V**
+
+Let's start with the definition:
+
+\[ V^*(s)=\max_\pi V^\pi(s) \]
+
+**Step 1. Decompose the cumulative return**
+
+The discounted return is:
+
+\[ G_0=r_0+\gamma r_1+\gamma^2r_2+\cdots \]
+
+We can rewrite it as:
+
+\[ \boxed{ G_0=r_0+\gamma G_1 } \]
+
+This is simply separating the immediate reward from all future rewards.
+
+Substituting this into the definition of the optimal value function:
+
+\[ V^*(s)= \max_\pi \mathbb E_\pi \left[ r_0+\gamma G_1 \mid s_0=s \right] \]
+
+**Step 2. Consider the first action**
+
+At state \(s\), the policy chooses an action \(a\).
+
+The environment then transitions to a next state \(s'\), according to:
+
+\[ s'\sim P(\cdot\mid s,a) \]
+
+The immediate reward is \(r(s,a)\), and the remaining return starts from \(s'\).
+
+Therefore:
+
+\[ V^*(s)= \max_\pi \mathbb E \left[ r(s,a)+\gamma G_1 \right] \]
+
+Now comes the critical observation.
+
+After reaching \(s'\), we are free to choose our future actions optimally.
+
+Therefore, the maximum expected future return from \(s'\) is:
+
+\[ V^*(s') \]
+
+So we can rewrite the equation as:
+
+\[ V^*(s)= \max_a \mathbb E_{s'\sim P(\cdot|s,a)} \left[ r(s,a)+\gamma V^*(s') \right] \]
+
+Since the immediate reward does not depend on the sampled next state (assuming the reward function is deterministic given \(s,a\)), we can take it outside the expectation:
+
+\[ \boxed{ V^*(s)= \max_a \left[ r(s,a)+ \gamma \mathbb E_{s'\sim P(\cdot|s,a)} [V^*(s')] \right] } \]
+
+Bellman optimality equation for V
+
+That's the derivation!
+
+**Step 3. Understand why the maximum is outside the expectation**
+
+This is worth understanding carefully.
+
+Suppose at state \(s\), we have two possible actions:
+
+- LEFT
+- RIGHT
+
+Their possible next states are stochastic.
+
+| Action | Expected future value |
+| ------ | --------------------- |
+| LEFT   | 8                     |
+| RIGHT  | 5                     |
+
+If we choose LEFT, the expected return is higher.
+
+Therefore:
+
+\[ V^*(s)= \max \left\{ r(s,\text{LEFT})+\gamma(8), r(s,\text{RIGHT})+\gamma(5) \right\} \]
+
+We first calculate the expected future value for each action, then select the best action.
+
+Mathematically:
+
+\[ \boxed{ \max_a\mathbb E_{s'|s,a} [r+\gamma V^*(s')] } \]
+
+The order matters:
+
+- Expectation: accounts for stochastic environment transitions.
+- Maximum: chooses the best available action.
+
+----
+
+
+#### 3. Relation between Optimal Value Function and Optimal Action-Value Function
+
+
+\[ V^*(s)=\max_a Q^*(s,a) \]
+
+We can derive this relationship directly from the definitions of \(V^*\) and \(Q^*\).
+
+The key idea is actually quite intuitive:
+
+> The optimal value of a state is the return we can achieve if we choose the best possible first action and then behave optimally afterward.
+
+Let's derive it from first principles.
+
+**step 1. Start with the definitions**
+
+First, define the optimal state-value function:
+
+\[ \boxed{ V^*(s)=\max_{\pi} V^\pi(s) } \]
+
+It means: among all possible policies, what is the highest expected return we can obtain starting from state \(s\)?
+
+Now define the optimal action-value function:
+
+\[ \boxed{ Q^*(s,a)=\max_{\pi} Q^\pi(s,a) } \]
+
+There is one important distinction here:
+
+- In \(V^*(s)\), we are free to choose the first action.
+- In \(Q^*(s,a)\), the first action is already fixed to \(a\). We can only optimize our decisions *after* taking that action.
+
+This distinction is the foundation of the derivation.
+
+**step 2. Derive the relationship**
+
+Imagine we are at state \(s\).
+
+What choices do we have?
+
+1. Choose an action \(a\).
+2. Receive the reward and transition to the next state.
+3. From then on, follow the optimal policy.
+
+For a particular first action \(a\), the best expected return is exactly \(Q^*(s,a)\), by definition.
+
+Therefore, if we are free to choose the first action, we should choose the one with the highest \(Q^*\):
+
+\[ V^*(s) = \max_a Q^*(s,a) \]
+
+So we obtain:
+
+\[ \boxed{ V^*(s)=\max_a Q^*(s,a) } \]
+
+This is not an independent assumption. It follows from the definitions of the optimal value functions and the fact that we can decompose a policy into its first action and its subsequent decisions.
+
+**step 3. A more formal derivation**
+
+Let's make the reasoning mathematically explicit.
+
+For a policy \(\pi\), its value is:
+
+\[ V^\pi(s) = \mathbb{E}_{a\sim\pi(\cdot|s)} \left[Q^\pi(s,a)\right] \]
+
+Now optimize over all policies:
+
+\[ V^*(s) = \max_\pi V^\pi(s) \]
+
+Substitute the policy-value expression:
+
+\[ V^*(s) = \max_\pi \mathbb{E}_{a\sim\pi(\cdot|s)} [Q^\pi(s,a)] \]
+
+The optimal policy can choose whichever first action gives the highest achievable return. Thus:
+
+\[ V^*(s) = \max_a \max_{\pi_{\text{future}}} Q^\pi(s,a) \]
+
+Here, \(\pi_{\text{future}}\) represents the decisions made after the first action.
+
+By the definition of \(Q^*\):
+
+\[ \max_{\pi_{\text{future}}}Q^\pi(s,a) = Q^*(s,a) \]
+
+Consequently:
+
+\[ \boxed{ V^*(s)=\max_a Q^*(s,a) } \]
+
+*Note:* This derivation assumes the standard discounted MDP setting and that an optimal action exists. For continuous action spaces, we generally write \(\sup_a\) instead of \(\max_a\).
+
+#### 4. Derive the Bellman optimality equation for Q
+
+
+Start with the definition of \(Q^*\):
+
+\[ Q^*(s,a) = \mathbb{E} \left[ r_t+\gamma G_{t+1} \mid s_t=s,a_t=a \right] \]
+
+After taking action \(a\), the environment transitions to \(s'\).
+
+The remaining return, assuming optimal future decisions, has expected value \(V^*(s')\).
+
+Therefore:
+
+\[ Q^*(s,a) = r(s,a) + \gamma \mathbb{E}_{s'\sim P(\cdot|s,a)} [V^*(s')] \]
+
+Now use the relationship we just derived:
+
+\[ V^*(s')=\max_{a'}Q^*(s',a') \]
+
+Substitute it:
+
+\[ Q^*(s,a) = r(s,a) + \gamma \mathbb{E}_{s'\sim P(\cdot|s,a)} \left[ \max_{a'}Q^*(s',a') \right] \]
+
+And we obtain:
+
+\[ \boxed{ Q^*(s,a) = r(s,a) + \gamma \mathbb{E}_{s'} \left[ \max_{a'}Q^*(s',a') \right] } \]
+
+That's the Bellman optimality equation for Q.
+
+
+#### 5. Bellman optimality equations and expectation equations
+
+##### Bellman optimality equations
+Now let's connect the two derivations.
+
+The difference is whether we evaluate a state or a state-action pair.
+
+**Bellman optimality for V**
+
+\[ V^*(s)=\max_a\left[r(s,a)+\gamma\mathbb E_{s'}V^*(s')\right] \]
+
+We can choose the first action, so we maximize over actions immediately.
+
+**Bellman optimality for Q**
+
+\[ Q^*(s,a)=r(s,a)+\gamma\mathbb E_{s'}\left[\max_{a'}Q^*(s',a')\right] \]
+
+The first action is fixed, so we maximize over actions only after reaching the next state.
+
+Notice the placement of the maximum:
+
+|                  | V optimality           | Q optimality                |
+| ---------------- | ---------------------- | --------------------------- |
+| Current action   | Maximized              | Fixed                       |
+| Future action    | Implicit in \(V^*\) | Explicitly maximized        |
+| Immediate reward | Included               | Included                    |
+| Future value     | \(V^*(s')\)         | \(\max_{a'}Q^*(s',a')\) |
+
+The two equations are mathematically equivalent representations of optimality.
+
+##### Connect this to Bellman expectation equations**
+
+Now let's put everything together.
+
+There are actually four important equations.
+
+|                       | State-value function                                     | Action-value function                                          |
+| --------------------- | -------------------------------------------------------- | -------------------------------------------------------------- |
+| **Policy evaluation** | \(V^\pi(s)=\mathbb E_{a\sim\pi}[r+\gamma V^\pi(s')]\) | \(Q^\pi(s,a)=r+\gamma\mathbb E_{s'}[V^\pi(s')]\)            |
+| **Optimality**        | \(V^*(s)=\max_a[r+\gamma\mathbb E_{s'}V^*(s')]\)    | \(Q^*(s,a)=r+\gamma\mathbb E_{s'}[\max_{a'}Q^*(s',a')]\) |
+
+Let's examine what changes when we move from policy evaluation to optimality.
+
+- **Policy evaluation**
+
+We already have a policy \(\pi\).
+
+At each state, the next action is selected according to that policy:
+
+\[ V^\pi(s)= \mathbb E_{a\sim\pi} [Q^\pi(s,a)] \]
+
+Or equivalently:
+
+\[ Q^\pi(s,a)= r(s,a)+\gamma\mathbb E_{s'}[V^\pi(s')] \]
+
+We are asking:
+
+**How good is this particular policy?**
+
+- **Policy optimality**
+
+We are no longer evaluating a fixed policy.
+
+We want to find the best possible policy:
+
+\[ V^*(s)=\max_a Q^*(s,a) \]
+
+And:
+
+\[ Q^*(s,a)= r(s,a)+\gamma\mathbb E_{s'} \left[ \max_{a'}Q^*(s',a') \right] \]
+
+We are asking:
+
+**What is the best possible return we can achieve?**
+
+This is the fundamental difference between policy evaluation and policy improvement.
+
+---
+##### The important conceptual distinction
+
+Notice how the two equations differ:
+
+**Bellman expectation equation**
+
+\[ Q^\pi(s,a)=r(s,a)+\gamma\mathbb E_{s'}[V^\pi(s')] \]
+
+After the current action, follow a specified policy \(\pi\). Its future value is \(V^\pi\).
+
+**Bellman optimality equation**
+
+\[ Q^*(s,a)=r(s,a)+\gamma\mathbb E_{s'}[\max_{a'}Q^*(s',a')] \]
+
+After the current action, choose the best possible future action. Its future value is \(V^*\).
+
+The `max` appears because we are optimizing future decisions rather than evaluating a fixed policy.
+
+
+----
+
+
+#### 6. From Bellman optimality to Q-learning
+
+
+Now let's connect this derivation to Lecture 7.
+
+We have:
+
+\[ Q^*(s,a)= r(s,a)+ \gamma\mathbb E_{s'} \left[ \max_{a'}Q^*(s',a') \right] \]
+
+But in a model-free environment, we generally don't know the transition distribution:
+
+\[ P(s'|s,a) \]
+
+So we cannot directly calculate the expectation.
+
+What can we do?
+
+**Use an observed transition as a sample of the expectation.**
+
+Suppose we execute an action and observe:
+
+\[ (s_t,a_t,r_t,s_{t+1}) \]
+
+We approximate the expectation using this sampled next state:
+
+\[ \mathbb E_{s'}[\max_{a'}Q(s',a')] \approx \max_{a'}Q(s_{t+1},a') \]
+
+This gives us the Q-learning target:
+
+\[ \boxed{ y_t= r_t+ \gamma\max_{a'}Q_\theta(s_{t+1},a') } \]
+
+Then we minimize:
+
+\[ \boxed{ \mathcal L(\theta)= \frac{1}{B} \sum_{i=1}^{B} \left[ Q_\theta(s_i,a_i)-y_i \right]^2 } \]
+
+This is the exact mathematical transition:
+
+
+
+The Bellman optimality equation tells us what relationship the true \(Q^*\) must satisfy.
+
+Q-learning uses sampled transitions and an approximate Q-function to learn that relationship.
+
+This is also why Q-learning is called **off-policy**: the action used to collect the next transition does not have to be the action maximizing \(Q_\theta(s_{t+1},a')\). The target still uses the maximum.
+
+
+
+
+
+##### From theory to algorithm
+
+**1. Bellman optimality equation**
+
+\[ Q^*(s,a)=r+\gamma\mathbb E_{s'}[\max_{a'}Q^*(s',a')] \]
+
+**2. Approximate the expectation**
+
+Replace the transition expectation with an observed next-state sample.
+
+**3. Construct the TD target**
+
+\[ y=r+\gamma\max_{a'}Q_\theta(s',a') \]
+
+**4. Minimize the TD error**
+
+\[ \mathcal L=(Q_\theta(s,a)-y)^2 \]
+
+One subtle point: replacing the expectation with a sample is a Monte Carlo estimate of the Bellman backup, not an exact equality for an individual transition. Repeated samples provide the statistical approximation.
+
+Also, in practical Q-learning, we use the current learned Q-network as an approximation to \(Q^*\).
+
+#### 7. Check your understanding
+
+I want to test one subtle distinction, because it is central to understanding Q-learning.
+
+Suppose:
+
+\[ Q(s_1,\text{LEFT})=5 \]
+
+\[ Q(s_1,\text{RIGHT})=10 \]
+
+You are currently at state \(s_0\), and you have already executed LEFT.
+
+The environment transitions to \(s_1\) and gives reward \(r=2\).
+
+Let:
+
+\[ \gamma=0.9 \]
+
+**Question:** What is the correct Bellman optimality target for the transition?
+
+A. \(2+0.9\times5=6.5\)
+
+B. \(2+0.9\times10=11\)
+
+C. \(2+0.9\times(5+10)/2=8.75\)
+
+Check answer
+
+
+
+Correct!
+
+\
+The correct target is:
+
+
+
+\[ y=2+0.9\max(5,10)=11 \]
+
+The action at \(s_0\) was already fixed to LEFT. But at \(s_1\), the optimal policy chooses RIGHT because its Q-value is higher.
+
+This is precisely why Q-learning is off-policy.
+
+**My advice:** Remember the derivation rather than memorizing the two optimality equations. The entire logic comes from decomposing the return into immediate reward plus discounted future return, and then asking whether the current action is fixed or can be optimized.
+
+That one distinction explains the maximum operator, Bellman optimality, value iteration, and ultimately Q-learning.
+
+
+----
+
+
+
+----
 
 ### Using Q-functions and value functions
 **How do we use Q-functions and value functions to improve a policy?**
